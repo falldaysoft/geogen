@@ -758,6 +758,11 @@ func _goal_context(goal: Dictionary) -> Dictionary:
 
 
 func _decide() -> void:
+    var interruption := GeogenLife.interruption(self)
+    if interruption != "":
+        GeogenLife.pause(self, interruption)
+        if _chain.has("intention") and not _chain.get("ordered", false):
+            _drop_plan(interruption)
     if not _queued.is_empty():
         _option = {"id": "do/%s" % _queued["action"], "action": _queued["action"], "advertises": {}}
         var asked := {"anchor": global_position, "yaw_deg": rad_to_deg(_yaw()), "approach": global_position}
@@ -795,6 +800,7 @@ func _decide() -> void:
         func(o): return {"id": o["id"], "score": snappedf(o["score"], 0.001)})
     if ranked.is_empty():
         _drop_plan("nothing to do")
+        GeogenLife.decided(self, GeogenLife.prepare(self, ranked, {}), {})
         return
     if planned:
         _option = _next_planned(ranked)
@@ -880,10 +886,11 @@ func _next_planned(ranked: Array[Dictionary]) -> Dictionary:
         if not now.is_empty() and (not now.has("affordance") or _meets(now["affordance"])):
             return now
         _drop_plan("%s isn't possible any more" % step["id"])
-    var found := GeogenPlanner.plan(_snapshot(ranked))
-    if not (found.get("waits", []) as Array).is_empty():
-        found = {}                  # someone else is about to make it possible: something else meanwhile
-    if found.is_empty():
+    var snapshot := _snapshot(ranked)
+    var eligible := GeogenLife.prepare(self, ranked, snapshot)
+    var found := GeogenPlanner.plan(snapshot)
+    GeogenLife.decided(self, eligible, found)
+    if found.is_empty() or not (found.get("waits", []) as Array).is_empty():
         for o in ranked:            # nothing fills a need: the best of what can be done as things are
             if not o.has("affordance"):
                 return o
@@ -901,6 +908,8 @@ func _next_planned(ranked: Array[Dictionary]) -> Dictionary:
         if o.has("affordance"):
             world.npc_reserve(o["id"], self)
     _chain = {"goal": found["goal"], "steps": steps, "index": 0, "cost": found["cost"], "score": found["score"]}
+    if found.has("intention"):
+        _chain["intention"] = found["intention"]
     stats["plans"] = int(stats.get("plans", 0)) + 1
     _trace({"event": "plan", "goal": found["goal"], "steps": found["steps"], "cost": found["cost"],
         "score": found["score"], "fills": found["fills"], "goals": found["goals"]})
@@ -1039,7 +1048,8 @@ func _finish_option(ok: bool, reason := "") -> void:
             _carry_out(_option["affordance"])
         _give(1.0 - _fill)              # what its duration hasn't given already (cut short, it still counts as done)
         stats["used"][id] = int(stats["used"].get(id, 0)) + 1
-        GeogenLife.did(self, _option)
+        if not _option.get("interrupted", false):
+            GeogenLife.did(self, _option)
         if _option.has("activity") and _option["activity"].has("cooldown"):
             _retry_at[id] = clock + float(_option["activity"]["cooldown"])
         _trace({"event": "done", "option": id, "needs": _rounded_needs()})
@@ -1061,6 +1071,8 @@ func _finish_option(ok: bool, reason := "") -> void:
         _part()
     if not _chain.is_empty() and _chain["steps"][_chain["index"]]["id"] == id:
         if not ok:
+            if _chain.has("intention"):
+                GeogenLife.blocked(self, _chain["intention"], reason)
             _drop_plan(reason)
         else:
             _chain["index"] += 1
@@ -1180,6 +1192,7 @@ func direct(id: String) -> String:
     if not options(false, true, true).any(func(o): return o["id"] == id):
         return "'%s' is not something it can do now" % id
     _orders.append(id)
+    GeogenLife.pause(self, "player order")
     _trace({"event": "order", "option": id, "queue": _orders.size()})
     if _orders.size() == 1 and not _ordered and str(_chain.get("goal", _option.get("id", ""))) == id:
         _ordered = true                 # at it already, of its own accord: now it is the order
@@ -3527,6 +3540,16 @@ func _cut_short() -> bool:
     _playing = false
     _looping = false
     _stop_motions()
+    # Skipping cleanup after the last duration step still earns practice.
+    if GeogenLife.has(self):
+        for i in range(frame["index"], to):
+            var step: Dictionary = steps[i]
+            if step.has("if") and not definition.get("flags", {}).get(step["if"], false):
+                continue
+            if str(step.get("wait", "")) == "duration" or str(step.get("loop", "")) == "duration" \
+                    or str(step.get("params", {}).get("duration", "")) == "duration":
+                _option["interrupted"] = true
+                break
     frame["index"] = to
     frame["started"] = false
     stats["cut_short"] = int(stats.get("cut_short", 0)) + 1

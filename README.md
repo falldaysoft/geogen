@@ -48,6 +48,7 @@ godot --path runtime/godot -- --scene cottage
 
 - [Guide](docs/guide.md): running, rendering and exporting scenes, the Godot runtime, and writing assets and scenes.
 - [Features](docs/features.md): everything geogen does, by area.
+- [A living town](docs/living-town.md) describes the proposed life simulation and its first playable week on Lark Lane.
 - [Gallery](docs/gallery.md): towns, buildings, furniture, people, vehicles and the runtime, with how each is made.
 - [Catalogue](docs/catalogue/README.md): the vocabulary of primitives, assets and scenes (also `--describe`).
 - [Godot runtime](runtime/godot/README.md): its options, controls, control API and file formats.

@@ -315,14 +315,23 @@ static func plan(snapshot: Dictionary) -> Dictionary:
     all.sort_custom(func(x, y): return _less(str(x["id"]), str(y["id"])))
     var best := {}
     var goals := 0
+    var feasible := {}
     for goal in all:
         var advertises: Dictionary = goal["advertises"] if goal.get("advertises") is Dictionary else {}
-        if goal.get("reserved", false) or (advertises.is_empty() and float(goal.get("worth", 0.0)) <= 0.0):
+        var motives: Dictionary = goal.get("motives", {})
+        if goal.get("reserved", false) or (motives.is_empty() and advertises.is_empty() and float(goal.get("worth", 0.0)) <= 0.0):
             continue
         var found := _chain(goal, snapshot, limits)
         if found.is_empty():
             continue
         var w := _worth(found["steps"], snapshot)
+        var intention := ""
+        if not motives.is_empty():
+            for key in _sorted_strings(motives.keys()):
+                feasible[key] = true
+                if intention == "" or float(motives[key]) > float(motives[intention]):
+                    intention = key
+            w[0] += float(motives[intention]) * float(goal.get("weight", 1.0))
         if float(w[0]) <= 0.0:
             continue
         goals += 1
@@ -331,13 +340,20 @@ static func plan(snapshot: Dictionary) -> Dictionary:
                 or (score == float(best["score"]) and int(found["cost_ms"]) < int(best["cost_ms"])):
             best = {"goal": str(goal["id"]), "steps": found["steps"], "cost_ms": found["cost_ms"],
                 "score": score, "fills": w[1]}
+            if intention != "":
+                best["intention"] = intention
     if best.is_empty():
         return {}
     var fills := {}
     for k in best["fills"]:
         fills[k] = _round6(float(best["fills"][k]))
-    return _commit({"goal": best["goal"], "steps": best["steps"], "cost": int(best["cost_ms"]) / 1000.0,
-        "score": _round6(float(best["score"])), "fills": fills, "goals": goals}, snapshot)
+    var result := {"goal": best["goal"], "steps": best["steps"], "cost": int(best["cost_ms"]) / 1000.0,
+        "score": _round6(float(best["score"])), "fills": fills, "goals": goals}
+    if best.has("intention"):
+        result["intention"] = best["intention"]
+    if not feasible.is_empty():
+        result["feasible"] = _sorted_strings(feasible.keys())
+    return _commit(result, snapshot)
 
 
 ## The chain that ends with affordance ``goal``, whether or not it is worth doing (someone was

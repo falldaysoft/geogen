@@ -1,0 +1,134 @@
+{
+ "name": "personal_goals",
+ "about": "A meal interrupts botany. A missing flower bed leaves birdwatching, then botany resumes.",
+ "world": {
+  "affordances": [
+   {
+    "id": "flowers",
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "duration": 10,
+    "motives": {
+     "botany": 0.7,
+     "garden": 0.4
+    }
+   },
+   {
+    "id": "window",
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "duration": 10,
+    "motives": {
+     "birds": 0.5
+    }
+   },
+   {
+    "id": "eat",
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "duration": 10,
+    "advertises": {
+     "hunger": 1
+    }
+   }
+  ]
+ },
+ "actors": {
+  "ana": {
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "speed": 1.0,
+   "holding": {},
+   "needs": {
+    "hunger": 1,
+    "rest": 0.9
+   }
+  }
+ },
+ "steps": [
+  {
+   "plan": "ana",
+   "expect": {
+    "goal": "flowers",
+    "intention": "botany",
+    "score": 0.01
+   }
+  },
+  {
+   "set": {
+    "needs": {
+     "ana": {
+      "hunger": 0
+     }
+    }
+   }
+  },
+  {
+   "plan": "ana",
+   "expect": {
+    "goal": "eat",
+    "intention": null
+   }
+  },
+  {
+   "set": {
+    "needs": {
+     "ana": {
+      "hunger": 1
+     }
+    },
+    "remove": [
+     "flowers"
+    ]
+   }
+  },
+  {
+   "plan": "ana",
+   "expect": {
+    "goal": "window",
+    "intention": "birds",
+    "feasible": [
+     "birds"
+    ]
+   }
+  },
+  {
+   "set": {
+    "add": [
+     {
+      "id": "flowers",
+      "at": [
+       0,
+       0,
+       0
+      ],
+      "duration": 10,
+      "motives": {
+       "botany": 0.7,
+       "garden": 0.4
+      }
+     }
+    ]
+   }
+  },
+  {
+   "plan": "ana",
+   "expect": {
+    "goal": "flowers",
+    "intention": "botany"
+   }
+  }
+ ]
+}

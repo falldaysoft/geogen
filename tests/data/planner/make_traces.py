@@ -33,6 +33,23 @@ def person(at, hunger=0.2, rest=0.9, **more):
 
 traces = {}
 
+FLOWERS = aff("flowers", [0, 0, 0], 10, motives={"botany": 0.7, "garden": 0.4})
+BIRDS = aff("window", [0, 0, 0], 10, motives={"birds": 0.5})
+traces["personal_goals"] = {
+    "about": "A meal interrupts botany. A missing flower bed leaves birdwatching, then botany resumes.",
+    "world": {"affordances": [FLOWERS, BIRDS, aff("eat", [0, 0, 0], 10, advertises={"hunger": 1})]},
+    "actors": {"ana": person([0, 0, 0], hunger=1)},
+    "steps": [
+        {"plan": "ana", "expect": {"goal": "flowers", "intention": "botany", "score": 0.01}},
+        {"set": {"needs": {"ana": {"hunger": 0}}}},
+        {"plan": "ana", "expect": {"goal": "eat", "intention": None}},
+        {"set": {"needs": {"ana": {"hunger": 1}}, "remove": ["flowers"]}},
+        {"plan": "ana", "expect": {"goal": "window", "intention": "birds", "feasible": ["birds"]}},
+        {"set": {"add": [FLOWERS]}},
+        {"plan": "ana", "expect": {"goal": "flowers", "intention": "botany"}},
+    ],
+}
+
 traces["kitchen"] = {
     "about": "A hungry person and a kitchen: nothing says cook, the chain fridge > stove > table is found "
              "from what each gives and takes. A microwave added to the room is quicker, so the plan changes; "

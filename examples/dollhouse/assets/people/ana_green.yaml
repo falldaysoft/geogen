@@ -1,0 +1,19 @@
+# Ana wants to learn to grow flowers and recognise different blooms.
+kind: character
+version: 1
+name: Ana Green
+npc: npcs/householder.yaml
+seed: 1
+routine:
+  - { name: night, from: "22:00", to: "07:00", only: [bed], hold: true }
+life:
+  chapters:
+    - { name: first_garden, hopes: grow flowers and learn to identify them }
+  practice:
+    gardening: { from: [sowing], per_use: 0.1 }
+    botany: { from: [flowers], per_use: 0.1 }
+    mindfulness: { from: [comfy], per_use: 0.1 }
+  goals:
+    plant_seeds: { practice: gardening, target: 0.5, priority: 1.2, retry: 45 }
+    study_flowers: { practice: botany, target: 0.2, priority: 0.8 }
+    meditate: { practice: mindfulness, target: 0.4, priority: 0.45 }

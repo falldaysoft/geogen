@@ -731,6 +731,10 @@
               "properties": {
                 "practice": { "type": "object", "additionalProperties": { "type": "object", "required": ["from", "per_use"], "additionalProperties": false,
                   "properties": { "from": { "type": "array", "items": { "type": "string" } }, "per_use": { "type": "number" } } } },
+                "goals": { "type": "object", "additionalProperties": { "type": "object", "additionalProperties": false,
+                  "required": ["practice", "target", "priority", "retry"],
+                  "properties": { "practice": { "type": "string" }, "target": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+                    "priority": { "type": "number", "exclusiveMinimum": 0 }, "retry": { "type": "number", "exclusiveMinimum": 0 } } } },
                 "chapters": { "type": "array", "minItems": 1, "items": { "type": "object", "required": ["name"], "additionalProperties": false,
                   "properties": {
                     "name": { "type": "string" }, "story": { "type": "string" }, "hopes": { "type": "string" },
