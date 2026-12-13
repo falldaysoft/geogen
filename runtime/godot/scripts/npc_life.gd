@@ -25,12 +25,18 @@ static func begin(npc: GeogenNpc) -> void:
     npc._life_base = {"preferences": (npc.definition.get("preferences", {}) as Dictionary).duplicate(true),
         "needs": (npc.definition.get("needs", {}) as Dictionary).duplicate(true), "home": npc.home.duplicate()}
     npc.life = {"chapter": 0, "practice": {}, "story": [], "today": {}, "habits": {}, "day": _day(npc)}
+    _restore_goals(npc, {})
     _become(npc)
 
 
 ## What a save keeps.
 static func save(npc: GeogenNpc) -> Dictionary:
-    return npc.life.duplicate(true)
+    var data := npc.life.duplicate(true)
+    for state in data.get("goals", {}).values():
+        if state.has("retry_at"):
+            state["retry_in"] = maxf(0.0, float(state["retry_at"]) - npc.clock)
+            state.erase("retry_at")
+    return data
 
 
 ## Take up a save (none: back to the start of their life).
@@ -40,7 +46,26 @@ static func load_save(npc: GeogenNpc, data: Dictionary) -> void:
     npc.life = {"chapter": int(data.get("chapter", 0)), "practice": (data.get("practice", {}) as Dictionary).duplicate(true),
         "story": (data.get("story", []) as Array).duplicate(true), "today": (data.get("today", {}) as Dictionary).duplicate(true),
         "habits": (data.get("habits", {}) as Dictionary).duplicate(true), "day": int(data.get("day", _day(npc)))}
+    _restore_goals(npc, data.get("goals", {}))
     _become(npc)
+
+
+static func _restore_goals(npc: GeogenNpc, saved: Dictionary) -> void:
+    var goals: Dictionary = npc.definition["life"].get("goals", {})
+    if goals.is_empty():
+        return
+    npc.life["goals"] = {}
+    for key in goals:
+        var state: Dictionary = saved.get(key, {"status": "pending"}).duplicate(true)
+        # Older saves may have practice but no goals. Targets can also change between versions.
+        if _reached(npc, goals[key]):
+            state = {"status": "complete"}
+        elif state.get("status") == "complete":
+            state = {"status": "pending"}
+        if state.has("retry_in"):
+            state["retry_at"] = npc.clock + float(state["retry_in"])
+            state.erase("retry_in")
+        npc.life["goals"][key] = state
 
 
 ## The chapter they are in now.
@@ -107,10 +132,18 @@ static func days_passed(npc: GeogenNpc, from_day: int, to_day: int) -> void:
     npc.life["today"] = {}
 
 
+static func _reached(npc: GeogenNpc, goal: Dictionary) -> bool:
+    return float(npc.life["practice"].get(goal["practice"], 0.0)) + 1e-9 >= float(goal["target"])
+
+
 ## Move on through every chapter whose `until` now holds.
 static func check(npc: GeogenNpc, day := -1) -> void:
     if not has(npc):
         return
+    for key in npc.life.get("goals", {}):
+        var goal: Dictionary = npc.definition["life"]["goals"][key]
+        if _reached(npc, goal):
+            _status(npc, key, {"status": "complete"})
     var chapters: Array = npc.definition["life"]["chapters"]
     while int(npc.life["chapter"]) < chapters.size() - 1 and _ready_to_leave(npc, chapter(npc)):
         npc.life["chapter"] = int(npc.life["chapter"]) + 1
@@ -133,8 +166,15 @@ static func report(npc: GeogenNpc) -> Dictionary:
     var practice := {}
     for name in npc.life["practice"]:
         practice[name] = snappedf(float(npc.life["practice"][name]), 0.001)
-    return {"chapter": now["name"], "index": int(npc.life["chapter"]), "hopes": now.get("hopes", ""),
+    var result := {"chapter": now["name"], "index": int(npc.life["chapter"]), "hopes": now.get("hopes", ""),
         "practice": practice, "story": npc.life["story"].duplicate(true)}
+    if npc.life.has("goals"):
+        result["goals"] = save(npc)["goals"]
+        for key in result["goals"]:
+            var goal: Dictionary = npc.definition["life"]["goals"][key]
+            result["goals"][key].merge(goal)
+            result["goals"][key]["progress"] = npc.life["practice"].get(goal["practice"], 0.0)
+    return result
 
 
 static func _ready_to_leave(npc: GeogenNpc, now: Dictionary) -> bool:
@@ -237,3 +277,96 @@ static func _day(npc: GeogenNpc) -> int:
 
 static func _time(npc: GeogenNpc) -> String:
     return npc.world.clock.label() if npc.world != null and npc.world.clock != null else ""
+
+
+## Keep the last decision for each goal. Practice is the single source of progress.
+static func _status(npc: GeogenNpc, key: String, state: Dictionary) -> void:
+    var current: Dictionary = npc.life["goals"][key]
+    if current["status"] == "complete" or current == state:
+        return
+    npc.life["goals"][key] = state
+    npc._trace({"event": "personal_goal", "goal": key, "decision": state.duplicate()})
+
+
+static func interruption(npc: GeogenNpc) -> String:
+    if not npc.life.has("goals"):
+        return ""
+    if not npc._orders.is_empty():
+        return "player order"
+    if not npc.free_will:
+        return "free will off"
+    for block in npc.routine_blocks():
+        if block.get("hold", false) or not block.get("only", []).is_empty() or block.get("away", false):
+            return "routine: " + str(block["name"])
+    for key in npc.needs:
+        if float(npc.needs[key]) < float(npc.definition["needs"][key].get("urgent", 0.0)):
+            return "urgent: " + str(key)
+    return ""
+
+
+static func pause(npc: GeogenNpc, reason: String) -> void:
+    for key in npc.life.get("goals", {}):
+        var state: Dictionary = npc.life["goals"][key]
+        if state["status"] in ["active", "pending", "paused"]:
+            _status(npc, key, {"status": "paused", "reason": reason})
+
+
+static func _complete(npc: GeogenNpc, key: String) -> bool:
+    if npc.life["goals"][key]["status"] == "complete":
+        return true
+    if not _reached(npc, npc.definition["life"]["goals"][key]):
+        return false
+    _status(npc, key, {"status": "complete"})
+    return true
+
+
+static func blocked(npc: GeogenNpc, key: String, reason: String) -> void:
+    if _complete(npc, key):
+        return
+    var goal: Dictionary = npc.definition["life"]["goals"][key]
+    _status(npc, key, {"status": "blocked", "reason": reason, "retry_at": npc.clock + float(goal["retry"])})
+
+
+## Only an autonomous decision can change intentions. Previews and player orders use plain snapshots.
+static func prepare(npc: GeogenNpc, ranked: Array[Dictionary], snapshot: Dictionary) -> Array:
+    var eligible := []
+    if not npc.life.has("goals"):
+        return eligible
+    _roll(npc)
+    var reason := interruption(npc)
+    for key in npc.life["goals"]:
+        var state: Dictionary = npc.life["goals"][key]
+        if _complete(npc, key) or npc.clock < float(state.get("retry_at", -1.0)):
+            continue
+        var goal: Dictionary = npc.definition["life"]["goals"][key]
+        var skill: String = goal["practice"]
+        if int(npc.life["today"].get(skill, 0)) >= DAILY_CAP:
+            _status(npc, key, {"status": "paused", "reason": "daily cap"})
+            continue
+        if reason != "":
+            _status(npc, key, {"status": "paused", "reason": reason})
+            continue
+        eligible.append(key)
+        var tags: Array = npc.definition["life"]["practice"][skill]["from"]
+        for i in ranked.size():
+            var option := ranked[i]
+            if not (option["tags"] as Array).any(func(t): return t in tags):
+                continue
+            var entry: Dictionary = snapshot["affordances"][i]
+            if not entry.has("motives"):
+                entry["motives"] = {}
+            # A chapter may already reward this activity. Count only the difference.
+            entry["motives"][key] = maxf(0.0, float(goal["priority"]) - worth(npc, option))
+    return eligible
+
+
+static func decided(npc: GeogenNpc, eligible: Array, found: Dictionary) -> void:
+    for key in eligible:
+        if key not in found.get("feasible", []):
+            blocked(npc, key, "no available plan")
+        elif key == found.get("intention", "") and not (found.get("waits", []) as Array).is_empty():
+            _status(npc, key, {"status": "paused", "reason": "waiting for another NPC"})
+        elif key == found.get("intention", ""):
+            _status(npc, key, {"status": "active", "option": found["goal"], "score": found["score"]})
+        else:
+            _status(npc, key, {"status": "paused", "reason": "higher score: " + str(found["goal"])})

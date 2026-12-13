@@ -15,6 +15,7 @@ The input is a plain snapshot, the same structure in every runtime::
                       "at": [x, y, z] | null,          # where one stands to do it (null: anywhere)
                       "duration": 20.0,                # seconds
                       "advertises": {"hunger": 0.6},   # what doing it adds to the needs
+                      "motives": {"study_flowers": 0.8},  # extra value as a terminal step only
                       "worth": 0.0,                    # what doing it is worth besides (a want put right)
                       "requires": {"holding": [ids],   # carrying one of these (kept)
                                    "state": {key: state}},
@@ -257,7 +258,9 @@ def plan(snapshot: dict[str, Any]) -> dict[str, Any]:
     """The best thing for the snapshot's actor to do now, as a chain of affordance ids.
 
     ``{"goal", "steps", "cost" (s), "score", "fills" {need: amount}, "goals" (how many were
-    weighed)}``, or ``{}`` when nothing would fill any need. ``steps`` ends with ``goal``.
+    weighed)}``, or ``{}`` when nothing is worth doing. ``steps`` ends with ``goal``.
+    With personal motives, ``feasible`` lists those with a chain and ``intention`` names
+    the strongest motive for the chosen terminal action, if any.
     """
     limits = {**LIMITS, **(snapshot.get("limits") or {})}
     for a in snapshot["affordances"]:
@@ -265,13 +268,18 @@ def plan(snapshot: dict[str, Any]) -> dict[str, Any]:
             raise PlanError(f"an affordance has no id: {a!r}")
     best: dict[str, Any] = {}
     goals = 0
+    feasible = set()
     for goal in sorted(snapshot["affordances"], key=lambda a: a["id"]):
-        if goal.get("reserved") or not (goal.get("advertises") or float(goal.get("worth", 0.0)) > 0.0):
+        motives = goal.get("motives", {})
+        if goal.get("reserved") or not (motives or goal.get("advertises") or float(goal.get("worth", 0.0)) > 0.0):
             continue
         found = _chain(goal, snapshot, limits)
         if found is None:
             continue
         worth, fills = _worth(found["steps"], snapshot)
+        if motives:
+            feasible.update(motives)
+            worth += max(motives.values()) * float(goal.get("weight", 1.0))
         if worth <= 0.0:
             continue
         goals += 1
@@ -280,11 +288,14 @@ def plan(snapshot: dict[str, Any]) -> dict[str, Any]:
         if not best or (score, -found["cost_ms"]) > (best["score"], -best["cost_ms"]):
             best = {"goal": goal["id"], "steps": found["steps"], "cost_ms": found["cost_ms"],
                     "score": score, "fills": fills}
+            if motives:
+                best["intention"] = max(sorted(motives), key=motives.get)
     if not best:
         return {}
     return _commit({"goal": best["goal"], "steps": best["steps"], "cost": best.pop("cost_ms") / 1000.0,
                     "score": round(best["score"], 6), "fills": {k: round(v, 6) for k, v in best["fills"].items()},
-                    "goals": goals}, snapshot)
+                    "goals": goals, **({"feasible": sorted(feasible)} if feasible else {}),
+                    **({"intention": best["intention"]} if "intention" in best else {})}, snapshot)
 
 
 def plan_to(snapshot: dict[str, Any], goal: str) -> dict[str, Any]:

@@ -128,7 +128,7 @@ NEED_KEYS = {
 }
 # `life:` (geogen.111): what stays changed about a person. `practice` grows by what they finish doing;
 # `chapters` are the stretches of their life, in order, each left when its `until` holds.
-LIFE_KEYS = {"practice", "chapters"}
+LIFE_KEYS = {"practice", "chapters", "goals"}
 PRACTICE_KEYS = {
     "from": "the tags of the things that count as doing this",
     "per_use": "how much each one finished adds, of 1 (default 0.05)",
@@ -617,6 +617,8 @@ def load_character(path: str | Path, assets_dir: Path) -> tuple[dict[str, Any], 
 
 
 def _definition(data: dict[str, Any], path: str | Path) -> dict[str, Any]:
+    if isinstance(data.get("life"), dict) and data["life"].get("goals") and data.get("planner") in (False, None):
+        raise ValueError(f"{path}: personal goals require a planner")
     actions = load_actions()
     needs = {}
     for need, spec in (data.get("needs") or {}).items():
@@ -713,12 +715,31 @@ def _life(spec: Any, needs: dict, where: str) -> dict[str, Any]:
     if spec is None:
         return {}
     if not isinstance(spec, dict) or set(spec) - LIFE_KEYS or not spec.get("chapters"):
-        raise ValueError(f"{where}: life is {{practice, chapters}} with at least one chapter, got {spec!r}")
+        raise ValueError(f"{where}: life is {{practice, chapters, goals?}} with at least one chapter, got {spec!r}")
     practice = {}
     for name, entry in (spec.get("practice") or {}).items():
         if not isinstance(entry, dict) or set(entry) - set(PRACTICE_KEYS) or not entry.get("from"):
             raise ValueError(f"{where}: practice {name}: keys are {sorted(PRACTICE_KEYS)}, with `from`, got {entry!r}")
-        practice[str(name)] = {"from": [str(t) for t in entry["from"]], "per_use": float(entry.get("per_use", 0.05))}
+        if not isinstance(name, str) or not isinstance(entry["from"], list) or not all(
+                isinstance(tag, str) and tag for tag in entry["from"]):
+            raise ValueError(f"{where}: practice {name} needs a name and a list of tags")
+        practice[name] = {"from": list(entry["from"]), "per_use": float(entry.get("per_use", 0.05))}
+    goals = {}
+    if not isinstance(spec.get("goals", {}), dict):
+        raise ValueError(f"{where}: goals must map names to practice targets")
+    for name, goal in spec.get("goals", {}).items():
+        at = f"{where}: goal {name}"
+        if not isinstance(name, str) or not name or not isinstance(goal, dict) or not (
+                {"practice", "target"} <= goal.keys() <= {"practice", "target", "priority", "retry"}):
+            raise ValueError(f"{at}: expected practice, target and optional priority, retry")
+        skill = goal["practice"]
+        if not isinstance(skill, str) or skill not in practice or not 0 < practice[skill]["per_use"] <= 1:
+            raise ValueError(f"{at}: expected a known practice with positive per_use up to 1")
+        numbers = {"target": goal["target"], "priority": goal.get("priority", 0.5), "retry": goal.get("retry", 30)}
+        for key, value in numbers.items():
+            if type(value) not in (int, float) or not 0 < value < float("inf") or (key == "target" and value > 1):
+                raise ValueError(f"{at}: positive {key} required (target up to 1)")
+        goals[name] = {"practice": skill, **{k: float(v) for k, v in numbers.items()}}
     chapters = []
     for i, chapter in enumerate(spec["chapters"]):
         at = f"{where}: chapter {i}"
@@ -763,7 +784,7 @@ def _life(spec: Any, needs: dict, where: str) -> dict[str, Any]:
         if chapter.get("tends"):
             out["tends"] = {str(k): str(v) for k, v in chapter["tends"].items()}
         chapters.append(out)
-    return {"life": {"practice": practice, "chapters": chapters}}
+    return {"life": {"practice": practice, "chapters": chapters, **({"goals": goals} if goals else {})}}
 
 
 def _planner(spec: Any, where: str) -> dict[str, Any]:

@@ -91,3 +91,91 @@ def test_left_alone_he_stays_as_he_was(godot_runtime, project_export):
     walter = _person(rt, "walter")
     assert walter["life"]["chapter"] == "keeping_to_himself" and walter["life"]["story"] == []
     assert not any("sow" in option for option in walter["used"])
+
+
+def test_personal_goals_are_checked():
+    spec = {"chapters": [{"name": "start"}], "practice": {"botany": {"from": ["flowers"]}}}
+    goal = {"practice": "botany", "target": 0.5}
+
+    def load(entry):
+        return npc_module._life({**spec, "goals": {"learn": entry}}, {}, "test")["life"]["goals"]["learn"]
+
+    assert load(goal) == {**goal, "priority": 0.5, "retry": 30.0}
+    for bad in ({"practice": "unknown"}, {"target": 0}, {"target": 1.1}, {"priority": True},
+                {"retry": -1}, {"priority": float("nan")}, {"typo": "oops"}):
+        with pytest.raises(ValueError, match="goal learn"):
+            load({**goal, **bad})
+
+
+@pytest.mark.godot
+def test_first_garden(godot_runtime, project_export):
+    import json
+    from helpers import schema_validate
+
+    rt = godot_runtime("first_garden", project_export(EXAMPLE, "first_garden"))
+    rt.call("wait_ready")
+    rt.call("time.pause")
+    rt.call("time.clock", time="10:00")
+    uid = _person(rt, "ana")["uid"]
+
+    def goals():
+        return _person(rt, "ana")["life"]["goals"]
+
+    def advance(seconds):
+        rt.call("time.advance", seconds=seconds, scale=4)
+        return goals()
+
+    # Start at a fresh decision with all needs met, irrespective of startup frames.
+    saved = rt.call("state.save")
+    saved.pop("characters", None)  # a travelling character's state would override the scene copy
+    person = saved["npcs"][uid]
+    person["needs"] = dict.fromkeys(person["needs"], 1.0)
+    person.pop("seat", None)
+    person["life"] = {}
+    rt.call("state.load", state=saved)
+    first = advance(1)
+    assert first["study_flowers"]["status"] == "active", first
+    assert first["plant_seeds"]["status"] == "blocked"
+    assert first["meditate"]["status"] == "paused"
+    assert first["study_flowers"]["progress"] == 0
+    saved = rt.call("state.save")
+    schema_validate(saved, json.loads((EXAMPLE.parents[1] / "docs/schema/geogen-save.v1.schema.json").read_text()))
+    advance(5)
+    rt.call("state.load", state=saved)
+    assert goals() == first
+    again = advance(1)
+    assert again["plant_seeds"]["retry_in"] < first["plant_seeds"]["retry_in"]
+    assert again["study_flowers"]["status"] == "active"
+    rt.call("npcs.direct", npc="ana", option="sofa#0")
+    assert goals()["study_flowers"]["reason"] == "player order"
+    # Reload at a decision boundary with urgent hunger, then let her resume on her own.
+    saved["characters"]["character:ana_green"]["needs"]["hunger"] = 0.2
+    rt.call("state.load", state=saved)
+    hungry = advance(1)
+    assert hungry["study_flowers"]["reason"] == "urgent: hunger", hungry
+    resumed = False
+    for _ in range(60):
+        now = advance(5)
+        resumed |= now["study_flowers"]["status"] == "active"
+        if now["study_flowers"]["status"] == "complete":
+            break
+    assert resumed
+    assert now["study_flowers"]["status"] == "complete", now
+    assert now["plant_seeds"]["progress"] == 0
+    assert now["meditate"]["status"] == "active", now
+    # At the daily cap she keeps the completed goal and defers further practice.
+    later = rt.call("state.save")
+    actor = later["characters"]["character:ana_green"]
+    actor["life"]["today"]["mindfulness"] = 3
+    actor["life"]["practice"]["mindfulness"] = 0.3
+    actor["needs"] = dict.fromkeys(actor["needs"], 1.0)
+    later["npcs"][uid].pop("seat", None)
+    rt.call("state.load", state=later)
+    capped = advance(1)
+    assert capped["meditate"]["reason"] == "daily cap", capped
+    assert capped["study_flowers"]["status"] == "complete"
+    assert capped["study_flowers"]["progress"] == pytest.approx(0.2)
+    actor["life"]["today"].clear()
+    rt.call("state.load", state=later)
+    rt.call("time.clock", time="23:00")
+    assert advance(1)["meditate"]["reason"] == "routine: night"
