@@ -1,0 +1,25 @@
+# Jo Marsh, one of three students sharing number 4: up late, up late the next morning, and
+# fed from the microwave.
+# For the week on Lark Lane (geogen.115.6): she wants to learn to cook (the house has only a microwave) and to get to know her housemates.
+kind: character
+version: 1
+name: Jo Marsh
+npc: npcs/householder.yaml
+seed: 41
+body:
+  archetype: characters/archetypes/young_woman.yaml
+needs:
+  hunger:  { initial: 0.3, decay: 0.0016, urgent: 0.3 }
+  hygiene: { initial: 0.7, decay: 0.0006, urgent: 0.2 }
+  order:   { initial: 0.9, decay: 0.0002 }
+routine:
+  - { name: night, from: "01:00", to: "09:00", only: [bed], hold: true }
+life:
+  chapters:
+    - { name: second_year, hopes: cook a real meal and have friends to eat it with }
+  practice:
+    cooking: { from: [cook], per_use: 0.1 }
+    company: { from: [social], per_use: 0.1 }
+  goals:
+    learn_to_cook: { practice: cooking, target: 0.4, priority: 1.0, retry: 120 }
+    know_the_housemates: { practice: company, target: 0.5, priority: 0.8 }

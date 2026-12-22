@@ -1,0 +1,25 @@
+# Sam Okonjo, one of three students sharing number 4: up late, up late the next morning, and
+# fed from the microwave.
+# For the week on Lark Lane (geogen.115.6): he has reading to get through for his course, and means to stop working on the sofa.
+kind: character
+version: 1
+name: Sam Okonjo
+npc: npcs/householder.yaml
+seed: 42
+body:
+  archetype: characters/archetypes/young_man.yaml
+needs:
+  hunger:  { initial: 0.6, decay: 0.0016, urgent: 0.3 }
+  hygiene: { initial: 0.7, decay: 0.0006, urgent: 0.2 }
+  order:   { initial: 0.9, decay: 0.0002 }
+routine:
+  - { name: night, from: "01:30", to: "09:30", only: [bed], hold: true }
+life:
+  chapters:
+    - { name: exam_term, hopes: get the reading list done before the exams }
+  practice:
+    study: { from: [shelf], per_use: 0.1 }
+    unwinding: { from: [comfy], per_use: 0.1 }
+  goals:
+    course_reading: { practice: study, target: 0.6, priority: 1.0 }
+    switch_off: { practice: unwinding, target: 0.3, priority: 0.5 }

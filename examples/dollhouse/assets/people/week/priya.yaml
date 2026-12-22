@@ -1,0 +1,23 @@
+# Priya Nair at number 3: she and Dan cook properly, on the range.
+# For the week on Lark Lane (geogen.115.6): she is serious about her cooking, and reads when the range is busy.
+kind: character
+version: 1
+name: Priya Nair
+npc: npcs/householder.yaml
+seed: 31
+body:
+  archetype: characters/archetypes/young_woman.yaml
+  params: { hair_color: black }
+needs:
+  hunger: { initial: 0.35, decay: 0.0016, urgent: 0.35 }
+routine:
+  - { name: night, from: "23:00", to: "06:30", only: [bed], hold: true }
+life:
+  chapters:
+    - { name: at_the_range, hopes: cook a dinner worth inviting people to }
+  practice:
+    cooking: { from: [cook], per_use: 0.1 }
+    reading: { from: [shelf], per_use: 0.1 }
+  goals:
+    master_the_range: { practice: cooking, target: 0.7, priority: 1.2, retry: 45 }
+    read_in_the_evenings: { practice: reading, target: 0.3, priority: 0.4 }
