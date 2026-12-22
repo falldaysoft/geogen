@@ -13,6 +13,7 @@
       sliders: {nose_width: 0.3, hips: -0.2}    # -1 .. 1, any slider the file holds
       head: 1.05                                # head size against the body's
       girth: {arm: 1.0, leg: 1.0}               # thickness of the limbs
+      style: {eyes: 1, nose: 1, cheeks: 1, jaw: 1, short: 1}    # past what a real face does (see stylise)
       soften: 0.6                               # 0 .. 1: the face's planes and folds rounded off (not lids, lips or nostrils)
       ease: 0.7                                 # 0 .. 1: the same for what expressions add, so a smile lifts the cheek and doesn't crease it
 
@@ -39,7 +40,8 @@ from ..fields import known_keys
 
 CUP_GROWTH = 0.28            # how much larger each step of the cup slider past 1 is
 BASE_KEYS = {"mesh", "gender", "age", "muscle", "weight", "ancestry", "proportions", "sliders", "head", "girth",
-             "expressions", "skin", "soften", "ease"}
+             "expressions", "skin", "soften", "ease", "style"}
+STYLE_KEYS = {"eyes", "nose", "cheeks", "jaw", "short"}
 TORSO = ("Hips", "Spine", "Chest", "UpperChest", "Neck", "LeftShoulder", "RightShoulder")
 DIGITS = ("Thumb", "Index", "Middle", "Ring", "Little")
 
@@ -86,7 +88,56 @@ def _between(x: float) -> dict[str, float]:
 
 
 def morph(base: BaseMesh, spec: dict) -> NDArray:
-    """The base mesh's vertices (as modelled) with the spec's sliders applied."""
+    """The base mesh's vertices (as modelled) with the spec's sliders applied, then its style."""
+    return stylise(base, _slide(base, spec), spec.get("style") or {})
+
+
+def stylise(base: BaseMesh, v: NDArray, style: dict) -> NDArray:
+    """The face taken past what a real one does, by smooth warps of the space it is in (skin, eyeballs and lashes
+    together, so lids still fit the eyes). Shares, 0 .. 1 or so: ``eyes`` larger, ``nose`` smaller, ``cheeks`` fuller,
+    ``jaw`` softer and wider, ``short`` a shorter lower face."""
+    known_keys(style, STYLE_KEYS, "body.base.style")
+    s = {k: float(style.get(k, 0.0)) for k in STYLE_KEYS}
+    if not any(s.values()):
+        return v
+    v = v.copy()
+
+    def swell(centre, reach, by) -> None:
+        d = np.clip(np.linalg.norm((v - centre) / reach, axis=1), 0, 1)
+        v[:] += (v - centre) * (np.asarray(by) - 1.0) * np.square(1 - d * d)[:, None]
+
+    eyes, lashes = np.unique(base.quads("eyes")[0]), np.unique(base.quads("lashes")[0])
+    wide = np.array([1 + 0.30 * s["eyes"], 1 + 0.24 * s["eyes"], 1 + 0.12 * s["eyes"]])
+    for side in (1, -1):
+        ball = eyes[base.vertices[eyes, 0] * side > 0]
+        centre, as_was = (v[ball].min(axis=0) + v[ball].max(axis=0)) / 2, v[ball].copy()
+        swell(centre, np.array([0.034, 0.034, 0.050]), wide)
+        v[ball] = centre + (as_was - centre) * wide[[0, 0, 2]]
+        out = np.clip(np.linalg.norm((v - centre) / [0.030, 0.026, 0.050], axis=1), 0, 1)       # and less deep in the head
+        out[ball] = 0
+        v[:, 2] += 0.0032 * s["eyes"] * np.square(1 - out * out)
+        # The hollow between lid and brow filled: a smooth young lid, not a sunken one.
+        over = np.exp(-np.square((v[:, 0] - centre[0] - side * 0.002) / 0.017) - np.square((v[:, 1] - centre[1] - 0.0165) / 0.0055)) * (v[:, 2] > 0.08)
+        over[eyes] = 0
+        v[:, 2] += 0.0042 * s["eyes"] * over
+        # Lids lie on the ball, not in it.
+        low, high = v[ball].min(axis=0), v[ball].max(axis=0)
+        middle, half = (low + high) / 2, (high - low) / 2
+        q = (v - middle) / half
+        far = np.linalg.norm(q, axis=1)
+        inside = (far < 1.07) & (q[:, 2] > 0.25)
+        inside[eyes] = inside[lashes] = False
+        v[inside] = middle + q[inside] / far[inside, None] * 1.07 * half
+        swell(np.array([side * 0.040, 0.690, 0.095]), np.array([0.036, 0.034, 0.050]), [1 + 0.06 * s["cheeks"], 1, 1 + 0.22 * s["cheeks"]])
+    swell(np.array([0.0, 0.700, 0.118]), np.array([0.030, 0.034, 0.055]), [1 - 0.22 * s["nose"], 1 - 0.05 * s["nose"], 1 - 0.30 * s["nose"]])
+    ramp = lambda x: np.clip(x, 0, 1) ** 2 * (3 - 2 * np.clip(x, 0, 1))        # noqa: E731
+    low = ramp((0.700 - v[:, 1]) / 0.09) * np.clip((v[:, 1] - 0.585) / 0.03, 0, 1)
+    v[:, 1] += 0.0075 * s["short"] * low
+    v[:, 0] *= 1 + 0.10 * s["jaw"] * low * np.clip((v[:, 2] - 0.02) / 0.05, 0, 1)
+    return v
+
+
+def _slide(base: BaseMesh, spec: dict) -> NDArray:
     known_keys(spec, BASE_KEYS, "body.base")
     v = base.vertices.copy()
     gender, age = float(np.clip(spec.get("gender", 0.5), 0, 1)), float(np.clip(spec.get("age", 0.2), 0, 1))
@@ -169,8 +220,9 @@ def _enlarge(base: BaseMesh, v: NDArray, target: str, scale: float) -> None:
 
 def expression_deltas(base: BaseMesh, spec: dict) -> dict[str, NDArray]:
     """{expression: offsets as modelled} for ``spec['expressions']``: {name: {source: share}}."""
-    gender = float(np.clip(spec.get("gender", 0.5), 0, 1))
-    out = {}
+    gender, style = float(np.clip(spec.get("gender", 0.5), 0, 1)), spec.get("style") or {}
+    plain = _slide(base, spec)
+    still, out = stylise(base, plain, style), {}
     for name, mix in (spec.get("expressions") or {}).items():
         d = np.zeros_like(base.vertices)
         for source, share in mix.items():
@@ -178,7 +230,7 @@ def expression_deltas(base: BaseMesh, spec: dict) -> dict[str, NDArray]:
                 raise ValueError(f"body.base: expression '{name}': unknown '{source}'. Known: {base.expressions}")
             base.add(d, f"face/{source}/female", float(share) * (1 - gender))
             base.add(d, f"face/{source}/male", float(share) * gender)
-        out[name] = _soften(base, d, float(spec.get("ease", 0.0)), 18)
+        out[name] = stylise(base, plain + _soften(base, d, float(spec.get("ease", 0.0)), 18), style) - still
     return out
 
 

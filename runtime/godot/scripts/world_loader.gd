@@ -1483,6 +1483,27 @@ func _prepare_materials(root: Node) -> void:
     prepare_materials(root)
 
 
+const SKINS := ["skin", "face"]     ## materials light goes a little way into
+
+
+static func _is_face(mesh: ArrayMesh) -> bool:
+    for i in mesh.get_blend_shape_count():
+        if mesh.get_blend_shape_name(i) == &"blink":
+            return true
+    return false
+
+
+## Skin: light wraps round it, and what goes in comes out warm.
+static func _soften_skin(mat: BaseMaterial3D) -> void:
+    mat.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
+    mat.metallic_specular = 0.35
+    mat.subsurf_scatter_enabled = true
+    mat.subsurf_scatter_skin_mode = true
+    mat.subsurf_scatter_strength = 0.25
+    mat.backlight_enabled = true
+    mat.backlight = Color(0.16, 0.06, 0.04)
+
+
 ## Material fixes for a loaded glTF (static: streamed chunks run it on a worker before the
 ## root enters the tree). ``mipmapped`` maps a texture to its mipmapped stand-in; textures
 ## not in it get their mipmaps made here, by reading them back from the GPU (slow, and only
@@ -1493,6 +1514,8 @@ static func prepare_materials(root: Node, mipmapped := {}, read_back := true) ->
     for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
         if mi.mesh == null:
             continue
+        if mi.mesh is ArrayMesh and _is_face(mi.mesh):       # brow and nose don't cut hard shadows across a face
+            mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
         for surface in mi.mesh.get_surface_count():
             var mat := mi.mesh.surface_get_material(surface) as BaseMaterial3D
             if mat == null:
@@ -1504,6 +1527,8 @@ static func prepare_materials(root: Node, mipmapped := {}, read_back := true) ->
             if done.has(mat):
                 continue
             done[mat] = true
+            if mat.resource_name in SKINS:
+                _soften_skin(mat)
             mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
             for param in [BaseMaterial3D.TEXTURE_ALBEDO, BaseMaterial3D.TEXTURE_METALLIC,
                     BaseMaterial3D.TEXTURE_ROUGHNESS, BaseMaterial3D.TEXTURE_NORMAL,

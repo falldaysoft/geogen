@@ -15,17 +15,20 @@ drawn meshes from it:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from functools import lru_cache
 
 import numpy as np
 from numpy.typing import NDArray
+from scipy.spatial import cKDTree
 
-from ..textures.face import on_map, place
 from ..core import meshops
 from ..core.mesh import Mesh
 from ..core.skeleton import Skeleton
 from ..core.skin import normalize_weights
 from ..core.transform import smoothstep
 from ..fields import known_keys
+from ..textures.face import chart, on_map, place
+from . import basebody
 from .basebody import BaseMesh, Fitted, expression_deltas, triangles, vertex_normals
 
 FIT_KEYS = {"stiff", "hang", "straight", "sleeve", "loose", "flare", "neckline", "armhole", "hem", "trim", "topline", "fade"}
@@ -578,6 +581,34 @@ def face_paint(base: BaseMesh, tone: NDArray) -> NDArray:
     return rgb
 
 
+@lru_cache(maxsize=4)
+def _lid_edges(path: str) -> list[NDArray]:
+    from scipy.sparse import csr_matrix
+    from scipy.sparse.csgraph import dijkstra
+
+    base = basebody.load_base(path)
+    v, quads, upper = base.vertices, base.quads("body")[0], chart(path, 256).upper
+    a, b = quads.ravel(), np.roll(quads, -1, axis=1).ravel()
+    out = []
+    for sign in (1, -1):
+        line = upper * [sign, 1]
+        fine = np.column_stack([np.interp(np.linspace(0, 1, 200), np.linspace(0, 1, len(line)), c) for c in line.T])
+        off = cKDTree(fine).query(v[:, :2])[0] + np.where(v[:, 2] < 0.09, 1.0, 0.0)
+        cost = np.linalg.norm(v[a] - v[b], axis=1) * (1 + np.square(np.maximum(off[a], off[b]) / 0.0004))
+        ends = [int(np.argmin(np.linalg.norm(v[:, :2] - e, axis=1) + np.where(v[:, 2] < 0.09, 1.0, 0.0))) for e in (line[0], line[-1])]
+        before = dijkstra(csr_matrix((cost, (a, b)), shape=(len(v), len(v))), directed=False, indices=ends[0], return_predecessors=True)[1]
+        walk = [ends[1]]
+        while walk[-1] != ends[0]:
+            walk.append(int(before[walk[-1]]))
+        out.append(np.array(walk[::-1]))
+    return out
+
+
+def lid_edges(base: BaseMesh) -> list[NDArray]:
+    """The base mesh's vertices along the edge of each upper lid (left, right), from the inner corner."""
+    return _lid_edges(base.path)
+
+
 def face_mesh(base: BaseMesh, fitted: Fitted, spec: dict, materials: dict) -> Mesh:
     """What goes with the head's skin: eyes, lashes and teeth, with the expressions as morph targets."""
     deltas = expression_deltas(base, spec["base"])
@@ -610,27 +641,29 @@ def face_mesh(base: BaseMesh, fitted: Fitted, spec: dict, materials: dict) -> Me
         add(rows, triangles(f, p), (1, 1, 1), materials["eye"], uvs=0.5 + flat * angle[:, None])
         parts[-1].normals = d
         parts[-1].morphs = {k: np.zeros_like(p) for k in offsets}
-    # Lashes: the modelled strips, shortened to a dark line along the lid.
-    quads = base.quads("lashes")[0]
-    quads = quads[base.vertices[quads][:, :, 1].mean(axis=1) > EYE_LINE]      # (the lower ones read as eyeliner)
-    rows, f = np.unique(quads, return_inverse=True)
-    f = f.reshape(-1, 4)
-    p = rest[rows].copy()
+    # Lashes: a dark fringe standing on the edge of each upper lid, longest at the outer corner. It goes where the
+    # edge goes, so a shut eye is a clean dark curve.
     skin_rows = np.unique(base.quads("body")[0])
-    from scipy.spatial import cKDTree
-
-    dist, near = cKDTree(rest[skin_rows]).query(p)
-    length = 0.14 + 0.32 * float(spec.get("lashes", 0.0))
-    p = rest[skin_rows[near]] + (p - rest[skin_rows[near]]) * length + [0, 0, 0.0006]
-    tri = triangles(f, p)
-    tri = np.vstack([tri, tri[:, ::-1]])
-    add(rows, tri, (0.1, 0.07, 0.06), materials["plain"], points=p, normals=np.tile(np.array([0.0, 0.3, 1.0]) / np.hypot(0.3, 1.0), (len(p), 1)))
+    long = 0.0016 + 0.0034 * float(spec.get("lashes", 0.0))
+    for sign, line in zip((1, -1), lid_edges(base)):
+        root, share = rest[line], np.linspace(0, 1, len(line))
+        reach = long * (0.35 + 0.65 * share) * np.sin(np.pi * np.clip(0.12 + 0.80 * share, 0, 1)) ** 0.5
+        way = np.column_stack([sign * (-0.25 + 0.95 * share), np.full(len(line), 0.55), np.full(len(line), 0.85)])
+        way /= np.linalg.norm(way, axis=1, keepdims=True)
+        lift = np.array([0.0, 0.0, 0.0004])
+        p = np.vstack([root + lift - [0, 0.0003, 0], root + lift + way * reach[:, None] * 0.5, root + lift + way * reach[:, None] + [0, 1, 0] * (0.35 * reach[:, None])])
+        n = len(line)
+        k = np.arange(n - 1)
+        tri = np.vstack([np.column_stack([k + n * r, k + 1 + n * r, k + 1 + n * (r + 1)]) for r in (0, 1)]
+                        + [np.column_stack([k + n * r, k + 1 + n * (r + 1), k + n * (r + 1)]) for r in (0, 1)])
+        add(np.tile(line, 3), np.vstack([tri, tri[:, ::-1]]), (0.012, 0.008, 0.007), materials["plain"], points=p,
+            normals=np.tile([0.0, 0.0, 1.0], (3 * n, 1)))
     # The upper teeth only: the base's tongue doesn't drop with the jaw, and lower teeth read as clutter.
     quads = base.quads("teeth")[0]
     quads = quads[base.vertices[quads][:, :, 1].mean(axis=1) > MOUTH[1] + 0.002]
     rows, f = np.unique(quads, return_inverse=True)
-    p = rest[rows] * [0.8, 1, 1] - [0, 0, 0.003]             # drawn in a little, clear of the corners of the lips
-    add(rows, triangles(f.reshape(-1, 4), p), (0.86, 0.82, 0.76), materials["plain"], points=p)
+    p = rest[rows] * [0.84, 1, 1] - [0, 0.0015, 0.0015]             # drawn in a little, clear of the corners of the lips
+    add(rows, triangles(f.reshape(-1, 4), p), (1.0, 0.97, 0.92), materials["plain"], points=p)
     # A dark wall across the back of the mouth: open, there is nothing behind the teeth to see but this.
     around = np.linspace(0, 2 * np.pi, 13)[:-1]
     wall = np.vstack([[0, MOUTH[1] - 0.012, 0.128], np.column_stack([0.027 * np.cos(around), MOUTH[1] - 0.012 + 0.03 * np.sin(around),
@@ -640,7 +673,7 @@ def face_mesh(base: BaseMesh, fitted: Fitted, spec: dict, materials: dict) -> Me
     points = rest[at] + np.einsum("vij,vj->vi", (fitted.unpose @ fitted.reshape)[at], wall - base.vertices[at])
     fan = np.array([[0, i + 1, (i + 1) % 12 + 1] for i in range(12)])
     parts.append(Mesh(points, fan, normals=np.tile([0.0, 0.0, 1.0], (13, 1)), uvs=np.zeros((13, 2)), material=materials["plain"],
-                      colors=np.tile([0.13, 0.04, 0.04, 1.0], (13, 1)), joints=fitted.joints[at], weights=fitted.weights[at],
+                      colors=np.tile([0.04, 0.01, 0.01, 1.0], (13, 1)), joints=fitted.joints[at], weights=fitted.weights[at],
                       morphs={k: np.zeros((13, 3)) for k in offsets}))
     return Mesh.merge(parts)
 
@@ -649,8 +682,6 @@ def build_person(base: BaseMesh, spec: dict, skeleton: Skeleton, garments: list[
                  tone, materials: dict, tucked: bool = False) -> Person:
     """The drawn meshes of a slider body in its clothes. ``garments``: [(definition, rgb, material)], any
     order (the highest ``layer`` is outermost); ``materials``: skin, face, eye, plain."""
-    from . import basebody
-
     b = spec["base"]
     morphed = basebody.morph(base, b)
     looks, look = spec.get("looks") or {}, str(spec.get("look", "neutral"))

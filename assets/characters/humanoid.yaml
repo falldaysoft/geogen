@@ -65,6 +65,17 @@ params:
   liner:          { default: 0.0 }    # make-up: a line along the lid with a wing, 0 .. 1
   eye_shadow:     { default: none, choices: [none, taupe, brown, rose, gold, smoky, plum, blue, green] }
   lipstick:       { default: none, choices: [none, nude, pink, rose, coral, red, berry, plum] }
+  # The face's own shape, -1 .. 1 (0: the average one)
+  style:          { default: 1.0 }    # how far from a real face's proportions: big eyes, small nose, soft cheeks
+  face_shape:     { default: oval, choices: [oval, round, square, heart, diamond, long] }
+  eye_tilt:       { default: 0.0 }
+  eye_spacing:    { default: 0.0 }
+  eye_width:      { default: 0.0 }    # narrow .. wide open
+  lid:            { default: 0.0 }
+  nose_width:     { default: 0.0 }
+  nose_bridge:    { default: 0.0 }
+  nose_tip:       { default: 0.0 }    # down .. up
+  mouth_width:    { default: 0.0 }
   face_seed:      { default: 0 }      # where the freckles, moles and brow hairs fall (0 .. 5)
   seat_height:    { default: 0.45 }   # seat the sit poses plant the feet for (floor to seat)
   table_height:   { default: 0.74 }
@@ -233,6 +244,7 @@ body:
     proportions: 0.6
     head: "{1.12 * head_size}"
     soften: 0.6
+    style: { eyes: "{(1 - 0.45 * gender) * style}", nose: "{(1 - 0.5 * gender) * style}", cheeks: "{(1 - 0.5 * gender) * style}", jaw: "{(0.8 - 0.5 * gender) * style}", short: "{0.3 * style}" }
     ease: 0.8
     girth: { arm: "{limb_s}", leg: "{limb_s}" }
     sliders:                          # -1 .. 1; the constants are the house style (big eyes, soft features)
@@ -246,41 +258,54 @@ body:
       chin_prominent: "{chin - 0.85 - 0.4 * gender}"
       nose_volume: "{1.2 * (nose - 0.85 - 0.3 * gender) - 0.25}"
       nose_length: "{0.8 * (nose - 0.85 - 0.3 * gender) - 0.1}"
+      nose_hump: "{-0.5 + 0.2 * gender}"
+      nose_bridge: "{0.6 * nose_bridge}"
+      mouth_width: "{0.3 + 0.6 * mouth_width}"
+      brow_height: -0.8
+      smile_lines: -0.6
+      eye_bags: "{-0.5 + 0.8 * age}"
+      eye_tilt: "{0.6 * eye_tilt + 0.1 * (1 - gender)}"
+      eye_spacing: "{0.6 * eye_spacing}"
+      eyelid: "{0.7 * lid}"
+      head_round: "{0.7 if face_shape == 'round' else 0.2}"
+      head_square: "{0.5 if face_shape == 'square' else 0}"
+      head_diamond: "{0.5 if face_shape == 'diamond' else 0}"
+      head_rectangular: "{0.4 if face_shape == 'long' else 0}"
       brow_ridge: "{0.6 * (brow - 0.3 - 1.1 * gender)}"
       cheek_bones: "{1.5 * (cheeks - 1.1 + 0.2 * gender) + 0.15}"
       cheek_volume: "{cheeks - 1.1 + 0.2 * gender + 0.1}"
-      lip_upper: "{1.6 * (lips - 1.15 + 0.35 * gender) + 0.25}"
-      lip_lower: "{1.6 * (lips - 1.15 + 0.35 * gender) + 0.3}"
+      lip_upper: "{1.6 * (lips - 1.15 + 0.35 * gender) + 0.1}"
+      lip_lower: "{1.6 * (lips - 1.15 + 0.35 * gender) - 0.1}"
       ear_size: "{ears - 1 - 0.1}"
-      eye_size: "{0.95 - 0.25 * gender}"
-      eye_open: "{0.35 - 0.1 * gender}"
-      head_oval: "{0.4 * (1 - gender)}"              # a finer jaw and a small nose for women
-      head_invertedtriangular: "{0.35 * (1 - gender)}"
-      nose_width: "{-0.35 * (1 - gender)}"
-      nose_tip: "{0.25 * (1 - gender)}"
+      eye_size: "{0.4 - 0.1 * gender}"
+      eye_open: "{0.15 + 0.35 * gender + 0.5 * eye_width}"
+      head_oval: "{(0.4 if face_shape in ('oval', 'heart') else 0.1) * (1 - gender) * 0.6}"              # a finer jaw and a small nose for women
+      head_invertedtriangular: "{(0.6 if face_shape == 'heart' else 0.0) * (1 - gender)}"
+      nose_width: "{-0.75 * (1 - gender) - 0.3 * gender + 0.7 * nose_width}"
+      nose_tip: "{0.1 * (1 - gender) + 0.6 * nose_tip}"
       neck_width: "{-0.4 * (1 - gender)}"
       shoulder_muscle: "{-0.3 * (1 - gender)}"
     # What a face can do: morph targets, each a mix of the base's expressions.
     expressions:
       blink: { left_blink: 1, right_blink: 1 }
-      smile: { smile: 0.9, left_squint: 0.25, right_squint: 0.25, left_brow_up: 0.15, right_brow_up: 0.15 }
+      smile: { smile: 0.5, mouth_wide: 0.55, left_squint: 0.2, right_squint: 0.2, left_brow_up: 0.15, right_brow_up: 0.15 }
       sad: { mouth_down: 0.8, left_brow_inner_up: 0.9, right_brow_inner_up: 0.9 }
       angry: { left_brow_down: 1, right_brow_down: 1, press: 0.5, left_squint: 0.3, right_squint: 0.3 }
       surprised: { left_brow_up: 0.9, right_brow_up: 0.9, left_wide: 0.8, right_wide: 0.8, mouth_open: 0.35 }
       talk: { mouth_open: 0.55, lips_part: 0.3 }
-  resting: { smile: "{0.15 + 0.45 * smile}", lips_part: -0.35 }     # the face at rest
+  resting: { smile: "{0.1 + 0.3 * smile}", mouth_wide: "{0.2 * smile}", lips_part: -0.35 }     # the face at rest
   look: "{expression}"
   looks:                              # and what `expression` adds to it
     neutral: {}
-    happy: { smile: 0.75, left_squint: 0.3, right_squint: 0.3, left_brow_up: 0.3, right_brow_up: 0.3 }
-    laughing: { smile: 0.7, grin: 0.4, mouth_open: 0.5, lips_part: 0.5, left_squint: 0.7, right_squint: 0.7, left_brow_up: 0.5, right_brow_up: 0.5 }
-    playful: { smile: 0.6, left_blink: 1.0, left_squint: 0.5, right_brow_up: 0.7 }
-    coy: { smile: 0.35, purse: 0.2, left_brow_up: 0.6, right_brow_up: 0.2, left_squint: 0.35, right_squint: 0.35 }
+    happy: { smile: 0.4, mouth_wide: 0.5, grin: 0.3, left_squint: 0.2, right_squint: 0.2, left_brow_up: 0.2, right_brow_up: 0.2 }
+    laughing: { smile: 0.5, mouth_wide: 0.5, grin: 0.6, mouth_open: 0.28, lips_part: 0.2, left_squint: 0.6, right_squint: 0.6, left_brow_up: 0.4, right_brow_up: 0.4 }
+    playful: { smile: 0.35, mouth_wide: 0.4, left_blink: 1.0, left_squint: 0.5, right_brow_up: 0.7 }
+    coy: { smile: 0.3, left_brow_up: 0.6, right_brow_up: 0.2, left_squint: 0.35, right_squint: 0.35 }
     sad: { mouth_down: 0.9, left_brow_inner_up: 1.0, right_brow_inner_up: 1.0, left_squint: 0.2, right_squint: 0.2 }
     angry: { left_brow_down: 1.0, right_brow_down: 1.0, press: 0.6, mouth_down: 0.4, left_squint: 0.35, right_squint: 0.35, sneer: 0.3 }
     surprised: { left_brow_up: 1.0, right_brow_up: 1.0, left_wide: 0.9, right_wide: 0.9, mouth_open: 0.5, lips_part: 0.4 }
     worried: { left_brow_inner_up: 0.9, right_brow_inner_up: 0.9, left_wide: 0.3, right_wide: 0.3, press: 0.4, mouth_down: 0.3 }
-    smug: { smile: 0.35, press: 0.3, left_brow_up: 0.9, right_brow_down: 0.5, left_squint: 0.4, right_squint: 0.5 }
+    smug: { smile: 0.2, mouth_wide: 0.3, press: 0.3, left_brow_up: 0.9, right_brow_down: 0.5, left_squint: 0.4, right_squint: 0.5 }
     thoughtful: { purse: 0.35, left_brow_up: 0.7, right_brow_down: 0.35, left_squint: 0.15, right_squint: 0.3 }
     disgusted: { sneer: 0.9, left_brow_down: 0.6, right_brow_down: 0.6, left_squint: 0.5, right_squint: 0.5, mouth_down: 0.5 }
   paint:
@@ -395,10 +420,10 @@ body:
   hair_styles:
     buzz:
       sculpt:
-        cover: { front: 0.082, temple: 0.06, ear: 0.03, back: -0.06, thickness: [0.004, 0.003, 0.003], taper: 0.012 }
+        cover: { front: 0.092, temple: 0.06, ear: 0.03, back: -0.06, thickness: [0.004, 0.003, 0.003], taper: 0.012 }
     crop:                                   # short back and sides, longer on top, combed over
       sculpt:
-        cover: { front: 0.078, temple: 0.056, ear: 0.022, back: -0.068, thickness: [0.012, 0.006, 0.008] }
+        cover: { front: 0.088, temple: 0.056, ear: 0.022, back: -0.068, thickness: [0.012, 0.006, 0.008], taper: 0.024 }
       locks:
         - { count: 20, around: [-180, 180], part: [0.012, 0.035, -0.06], to: { front: 0.082, temple: 0.066, ear: 0.045, back: 0.0 },
             sweep: 14, width: [0.01, 0.016, 0.006], thick: [0.006, 0.01, 0.003], lift: [0.012, 0.014, 0.005], jitter: 0.6 }
@@ -406,7 +431,7 @@ body:
             thick: [0.006, 0.013, 0.004], lift: [0.016, 0.026, 0.01], jitter: 0.7 }
     pixie:                                  # short, full on top, a fringe swept across the brow
       sculpt:
-        cover: { front: 0.07, temple: 0.045, ear: 0.01, back: -0.08, thickness: [0.014, 0.008, 0.01] }
+        cover: { front: 0.08, temple: 0.045, ear: 0.01, back: -0.08, thickness: [0.014, 0.008, 0.01], taper: 0.024 }
       locks:
         - { count: 24, around: [-180, 180], part: [0.025, 0.045, -0.06], to: { front: 0.06, temple: 0.02, ear: -0.015, back: -0.08 },
             sweep: 10, width: [0.01, 0.018, 0.004], thick: [0.006, 0.01, 0.002], lift: [0.014, 0.018, 0.005], jitter: 0.7 }
@@ -414,7 +439,7 @@ body:
             thick: [0.006, 0.01, 0.002], lift: [0.016, 0.022, 0.01], jitter: 0.5 }
     bob:                                    # to the jaw, parted at the side, ends turned in
       sculpt:
-        cover: { front: 0.075, temple: 0.045, ear: 0.0, back: -0.085, thickness: [0.014, 0.01, 0.012] }
+        cover: { front: 0.085, temple: 0.045, ear: 0.0, back: -0.085, thickness: [0.014, 0.01, 0.012], taper: 0.024 }
       locks:
         - { count: 25, around: [38, 322], part: [0.028, 0.055, -0.06], to: { front: -0.1, temple: -0.115, ear: -0.125, back: -0.125 },
             width: [0.01, 0.021, 0.009], thick: [0.006, 0.012, 0.005], lift: [0.014, 0.024, 0.014], flick: -0.012, jitter: 0.35, steps: 11 }
@@ -424,7 +449,7 @@ body:
             thick: [0.006, 0.011, 0.003], lift: [0.018, 0.025, 0.014], jitter: 0.3 }
     long:                                   # loose waves past the shoulders
       sculpt:
-        cover: { front: 0.078, temple: 0.048, ear: 0.0, back: -0.085, thickness: [0.014, 0.01, 0.012] }
+        cover: { front: 0.088, temple: 0.048, ear: 0.0, back: -0.085, thickness: [0.014, 0.01, 0.012], taper: 0.024 }
         weights: back                       # what falls below the neck goes with the back
       locks:
         - { count: 26, around: [40, 320], part: [0.024, 0.055, -0.06], to: { front: -0.2, temple: -0.24, ear: -0.28, back: -0.32 },
@@ -437,7 +462,7 @@ body:
             thick: [0.006, 0.011, 0.003], lift: [0.018, 0.025, 0.014], jitter: 0.3 }
     ponytail:                               # high, full on top, strands loose at the temples
       sculpt:
-        cover: { front: 0.07, temple: 0.036, ear: 0.004, back: -0.075, thickness: [0.017, 0.009, 0.012] }
+        cover: { front: 0.08, temple: 0.036, ear: 0.004, back: -0.075, thickness: [0.017, 0.009, 0.012], taper: 0.024 }
         shapes:
           - { ellipsoid: [0.0, 0.088, -0.112, 0.022, 0.022, 0.022] }      # gathered high at the back
         blend: 0.012
@@ -452,7 +477,7 @@ body:
             thick: [0.003, 0.005, 0.002], lift: [0.012, 0.012, 0.012], wave: [0.12, 0.006], jitter: 0.4 }
     bun:                                    # a top knot, a soft fringe swept aside
       sculpt:
-        cover: { front: 0.07, temple: 0.036, ear: 0.004, back: -0.075, thickness: [0.016, 0.009, 0.012] }
+        cover: { front: 0.08, temple: 0.036, ear: 0.004, back: -0.075, thickness: [0.016, 0.009, 0.012], taper: 0.024 }
         shapes:
           - { ellipsoid: [0.0, 0.158, -0.06, 0.046, 0.04, 0.046] }
         blend: 0.01
@@ -466,7 +491,7 @@ body:
             thick: [0.003, 0.005, 0.002], lift: [0.012, 0.012, 0.012], wave: [0.12, 0.006], jitter: 0.4 }
     afro:                                   # a rounded halo of volume
       sculpt:
-        cover: { front: 0.07, temple: 0.036, ear: -0.012, back: -0.08, thickness: [0.05, 0.042, 0.046], taper: 0.05 }
+        cover: { front: 0.08, temple: 0.036, ear: -0.012, back: -0.08, thickness: [0.05, 0.042, 0.046], taper: 0.05 }
         clumps: [0.024, 0.012]
 
   # Skeletal poses (body-frame degrees, see core.skeleton.Pose); each is also a `pose_<name>` clip.

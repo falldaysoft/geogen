@@ -137,7 +137,7 @@ def parse_chain(name: str, spec: dict, skeleton: Skeleton) -> Chain:
 POSE_CLIP_SECONDS = 0.25
 
 # Vertex-colour multipliers over the light neutral skin / hair materials.
-SKIN_TONES = [(1.0, 0.94, 0.9), (1.0, 0.86, 0.76), (0.94, 0.73, 0.59), (0.78, 0.54, 0.39),
+SKIN_TONES = [(1.0, 0.89, 0.81), (1.0, 0.82, 0.69), (0.94, 0.73, 0.59), (0.78, 0.54, 0.39),
               (0.58, 0.37, 0.26), (0.4, 0.25, 0.18)]          # skin_tone 0 (light) .. 1 (dark)
 HAIR_COLORS = {"black": (0.13, 0.11, 0.1), "dark_brown": (0.28, 0.19, 0.13), "brown": (0.45, 0.3, 0.19),
                "auburn": (0.55, 0.26, 0.14), "blonde": (1.0, 0.79, 0.44), "light_blonde": (1.0, 0.92, 0.72),
@@ -210,7 +210,7 @@ _body_faces: dict = {}
 BODY_FACE_TEXTURE = 1024          # texels across the map round a slider body's face
 
 
-def body_face_material(paint: dict, tone, hair, masculine: float, age: float, mesh: str, skin):
+def body_face_material(paint: dict, tone, hair, roots, masculine: float, age: float, mesh: str, skin):
     """The painted face of a slider body (textures/face.py). What it draws is rounded a little, so people
     who would look the same share it."""
     from ..materials.material import Material
@@ -220,7 +220,7 @@ def body_face_material(paint: dict, tone, hair, masculine: float, age: float, me
     near = lambda x, step=0.1: round(round(float(x) / step) * step, 3)   # noqa: E731
     params = {k: near(paint[k]) for k in ("freckles", "lashes", "liner", "lip_strength", "blush", "stubble", "brow_thickness",
                                           "brow_arch", "brow_angle", "hairline") if k in paint}
-    params |= {"skin": tuple(near(c, 0.04) for c in tone), "hair": tuple(near(c, 0.01) for c in hair), "moles": int(paint.get("moles", 0)),
+    params |= {"skin": tuple(near(c, 0.04) for c in tone), "hair": tuple(near(c, 0.01) for c in hair), "moles": int(paint.get("moles", 0)), "roots": tuple(near(c, 0.02) for c in roots),
                "masculine": near(masculine, 0.25), "age": near(age), "shadow_strength": near(paint.get("eye_shadow_strength", 0.6)),
                "lip_color": _color(paint.get("lip_color") or "none", LIPSTICKS, "lipstick"),
                "shadow": _color(paint.get("eye_shadow") or "none", EYE_SHADOWS, "eye shadow"),
@@ -1072,7 +1072,7 @@ def build_humanoid(spec: dict, name: str, material_loader, assets_dir: Path, par
         base_file, paint = str(content_roots.find(base_spec["mesh"], assets_dir)), spec.get("paint") or {}
         person = build_person(
             load_base(base_file), spec, skeleton, fitted_garments, tone,
-            {"skin": skin, "face": body_face_material(paint, tone, brow, base_spec.get("gender", 0.5), base_spec.get("age", 0.2), base_file, skin), "plain": material_loader.load("face_plain"),
+            {"skin": skin, "face": body_face_material(paint, tone, brow, _color(spec.get("hair_color", "brown"), HAIR_COLORS, "hair colour"), base_spec.get("gender", 0.5), base_spec.get("age", 0.2), base_file, skin), "plain": material_loader.load("face_plain"),
              "eye": eye_material(_color(paint.get("eye_color", "brown"), EYE_COLORS, "eye colour"))}, tucked=bool(loose))
         mesh, face_part, covered = person.body, person.face, person.covered
         head, head_origin = person.head, person.head.origin

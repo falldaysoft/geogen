@@ -328,7 +328,7 @@ class EyeTextureGenerator(TextureGenerator):
     """An eyeball, by angle from the way it looks (the centre) to straight behind (the edge)."""
 
     iris: tuple[int, int, int] = (84, 60, 40)
-    iris_angle: float = 32.0          # degrees from the centre to the iris's edge
+    iris_angle: float = 34.0          # degrees from the centre to the iris's edge
     pupil: float = 0.42               # of the iris
 
     def generate(self) -> Image.Image:
@@ -343,11 +343,12 @@ class EyeTextureGenerator(TextureGenerator):
         col = np.asarray(self.iris) / 255.0
         fibres = 0.5 + 0.5 * np.sin(a * 31 + 2.5 * np.sin(a * 9))
         lit = np.clip(0.75 - 0.55 * y / 0.09, 0.45, 1.6)          # lighter below: light through the cornea
-        iris = col[None, None] * (lit * (0.95 + 0.3 * fibres * np.clip(1.1 - r, 0, 1)))[..., None] * 1.25 + 0.02
+        iris = col[None, None] * (lit * (0.95 + 0.3 * fibres * np.clip(1.1 - r, 0, 1)))[..., None] * 1.6 + 0.03
         iris *= (1 - 0.6 * np.clip((r - 0.78) / 0.22, 0, 1))[..., None]
         cover = lambda edge: np.clip((edge - r) / (1.5 * px) + 0.5, 0, 1)[..., None]   # noqa: E731
         img = img * (1 - cover(1.0)) + iris * cover(1.0)
         img = img * (1 - cover(self.pupil)) + np.array([0.02, 0.015, 0.015]) * cover(self.pupil)
+        img *= (1 - 0.45 * np.clip((y - 0.055) / 0.07, 0, 1))[..., None]            # the upper lid's shade
         for cx, cy, size, amount in ((-0.045, 0.05, 0.022, 0.95), (0.04, -0.045, 0.012, 0.35)):
             glint = np.clip((size - np.hypot(x - cx, y - cy)) * self.width / 1.5 + 0.5, 0, 1)[..., None] * amount
             img = img * (1 - glint) + glint

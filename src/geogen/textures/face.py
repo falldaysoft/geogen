@@ -65,6 +65,22 @@ class Chart:
     lower: NDArray              # and its lower lid
 
 
+def _front_of(v: NDArray, faces: NDArray, at: NDArray) -> NDArray:
+    """The largest z of a mesh over each (x, y); -inf where there is none."""
+    box = v[faces][:, :, :2]
+    faces = faces[(box.max(axis=1) > at.min(axis=0)).all(axis=1) & (box.min(axis=1) < at.max(axis=0)).all(axis=1)]
+    out = np.full(len(at), -np.inf)
+    for a, b, c in v[faces]:
+        e1, e2, d = b[:2] - a[:2], c[:2] - a[:2], at - a[:2]
+        det = e1[0] * e2[1] - e1[1] * e2[0]
+        if abs(det) < 1e-14:
+            continue
+        s, t = (d[:, 0] * e2[1] - d[:, 1] * e2[0]) / det, (d[:, 1] * e1[0] - d[:, 0] * e1[1]) / det
+        hit = (s >= -1e-6) & (t >= -1e-6) & (s + t <= 1 + 1e-6)
+        out[hit] = np.maximum(out[hit], a[2] + s[hit] * (b[2] - a[2]) + t[hit] * (c[2] - a[2]))
+    return out
+
+
 @lru_cache(maxsize=4)
 def chart(path: str, size: int) -> Chart:
     from scipy.ndimage import distance_transform_edt, gaussian_filter
@@ -113,16 +129,17 @@ def chart(path: str, size: int) -> Chart:
     known = np.isfinite(depth)
     at = distance_transform_edt(~known, return_distances=False, return_indices=True)
     out = out[at[0], at[1]]
+    # The edges of the lids: going out from the middle of the opening, where skin first comes in front of the eyeball.
+    reach = np.linspace(0.002, 0.020, 91)
     lids = []
-    for part, above in ((0, True), (1, False)):             # the roots of the modelled lashes are the edges of the lids
-        q = np.unique(base.quads("lashes")[0])
-        q = q[(v[q, 0] > 0) & ((v[q, 1] > EYE[1] - 0.001) == above)]
-        gap = tree.query(v[q])[0]
-        root = v[q[gap < 0.0012]][:, :2]
-        root = root[np.argsort(root[:, 0])]
-        x = np.linspace(root[:, 0].min(), root[:, 0].max(), 15)
-        keep = np.polyfit(root[:, 0] - EYE[0], root[:, 1], 5)
-        lids.append(np.column_stack([x, np.polyval(keep, x - EYE[0])]))
+    for way in (1, -1):                                     # upper, lower: from the inner corner to the outer
+        a = np.linspace(np.pi, 0, 25) * way
+        at = EYE + reach[None, :, None] * np.column_stack([np.cos(a), np.sin(a)])[:, None, :]
+        skin = _front_of(v, faces, at.reshape(-1, 2)).reshape(len(a), -1)
+        ball = _front_of(v, triangles(base.quads("eyes")[0], v), at.reshape(-1, 2)).reshape(len(a), -1)
+        r = reach[np.argmax(skin > ball - 1e-5, axis=1)]
+        r[1:-1] = (r[:-2] + 2 * r[1:-1] + r[2:]) / 4
+        lids.append(np.column_stack([EYE[0] + r * np.cos(a), EYE[1] + r * np.sin(a)]))
     return Chart(out[..., :3], out[..., 3:6], np.clip(gaussian_filter(out[..., 6], size / 400) * 2.2, 0, 1), known, *lids)
 
 
@@ -146,6 +163,7 @@ class BodyFaceTextureGenerator(TextureGenerator):
     freckles: float = 0.0
     moles: int = 0
     stubble: float = 0.0                                    # 0 .. 1
+    roots: tuple[float, float, float] | None = None         # the hair's colour where it grows (default: ``hair``)
     brow_thickness: float = 1.0
     brow_arch: float = 0.8
     brow_angle: float = 0.0                                 # -1 .. 1: the outer end lower .. higher
@@ -246,22 +264,22 @@ class BodyFaceTextureGenerator(TextureGenerator):
     def _flesh(self, c: Chart, rng) -> None:
         x, y, front = np.abs(self._x), self._y, self._front
         n = self.width
-        blood = np.array([1.0, 0.70, 0.66]) if self._dark < 0.45 else np.array([0.96, 0.70, 0.64])
+        blood = np.array([1.0, 0.74, 0.74]) if self._dark < 0.45 else np.array([0.97, 0.76, 0.72])
         spot = lambda cx, cy, rx, ry: np.exp(-np.square((x - cx) / rx) - np.square((y - cy) / ry)) * front   # noqa: E731
         # Zones: warm cheeks, nose, chin and ears; a paler forehead; cooler round the jaw of a man.
-        self._tint(spot(0.044, 0.698, 0.021, 0.017), 1 - (1 - blood) * (0.42 + 0.9 * self.blush))
-        self._tint(spot(0.0, 0.692, 0.015, 0.013), 1 - (1 - blood) * 0.42)
+        self._tint(spot(0.043, 0.698, 0.020, 0.015), 1 - (1 - blood) * (0.20 + 0.75 * self.blush))
+        self._tint(spot(0.0, 0.692, 0.014, 0.012), 1 - (1 - blood) * 0.30)
         self._tint(spot(0.0, 0.625, 0.020, 0.012), 1 - (1 - blood) * 0.18)
-        self._tint(_ramp(x, 0.066, 0.076) * _ramp(y, 0.67, 0.69), 1 - (1 - blood) * 0.45)
+        self._tint(_ramp(x, 0.066, 0.076) * _ramp(y, 0.67, 0.69), 1 - (1 - blood) * 0.25)
         self._tint(spot(0.0, 0.785, 0.045, 0.022), [1.02, 1.03, 1.03])
         jaw = _ramp(0.69 - y + 0.35 * np.clip(x - 0.03, 0, 1), 0.0, 0.03) * front
         self._tint(jaw * self.masculine * 0.8, [0.95, 0.965, 0.98])
         # Folds hold shadow (warm: light through skin), and what stands out catches a little light.
-        self._tint(c.hollow * front * 0.8, [0.66, 0.46, 0.42])
+        self._tint(c.hollow * front * (0.75 - 0.5 * np.exp(-np.square(x / 0.022) - np.square((y - 0.692) / 0.016))), [0.66, 0.46, 0.42])
         light = spot(0.0, 0.716, 0.0045, 0.02) + spot(0.047, 0.712, 0.014, 0.006) + 0.7 * spot(0.036, 0.7475, 0.014, 0.003)
         self._lay(light, np.minimum(self._skin * 1.16 + 0.02, 1.0), 0.32)
         # Under the eyes, a little thin and cool.
-        self._tint(spot(0.029, 0.7085, 0.014, 0.004), 1 - np.array([0.10, 0.17, 0.12]) * (0.5 + 1.2 * self.age))
+        self._tint(spot(0.029, 0.7075, 0.014, 0.004), 1 - np.array([0.10, 0.17, 0.12]) * (0.15 + 1.2 * self.age))
         mottle = fractal_noise(n, n, octaves=3, scale=7.0, seed=self._seed_for(1, default=9))
         self._img = self._img * (1 + 0.035 * (mottle / max(np.abs(mottle).max(), 1e-9))[..., None] * np.array([0.5, 1.0, 1.0]))
 
@@ -308,20 +326,20 @@ class BodyFaceTextureGenerator(TextureGenerator):
         x, y = np.abs(self._x), self._y
         top, bottom = c.upper, c.lower
         lid = np.interp(x, top[:, 0], top[:, 1], left=0, right=0)
-        t = np.clip((x - top[0, 0]) / np.ptp(top[:, 0]), 0, 1)
-        rise = np.where((x > top[0, 0] - 0.001) & (x < top[-1, 0] + 0.004), y - np.where(lid > 0, lid, top[-1, 1]), -1.0)
-        upper = _ramp(rise, -0.001, 0.0005) * (1 - _ramp(rise, 0.004, 0.0095)) * np.sin(np.pi * np.clip(t * 0.86 + 0.08, 0, 1)) ** 0.5
+        t = np.clip((x - top[0, 0] + 0.001) / (np.ptp(top[:, 0]) + 0.007), 0, 1)
+        rise = np.where((x > top[0, 0] - 0.001) & (x < top[-1, 0] + 0.006), y - np.where(lid > 0, lid, top[-1, 1]), -1.0)
+        upper = _ramp(rise, -0.001, 0.0005) * (1 - _ramp(rise, 0.004, 0.0095)) * np.sin(np.pi * t) ** 0.8
         lash = np.array([0.075, 0.05, 0.045])
-        self._tint(upper * 0.55, [0.80, 0.66, 0.64])
+        self._tint(upper * 0.85, [0.74, 0.58, 0.55])
         if self.shadow is not None and self.shadow_strength > 0:
             wash = upper * (0.45 + 0.55 * t)
             self._lay(wash, _seen(self.shadow) * (1 - 0.35 * self._dark), 0.75 * self.shadow_strength)
         # The lash line: heavier toward the outer corner, with a flick past it.
         k = np.linspace(0, 1, len(top))
-        heavy = 0.0009 + 0.0011 * self.lashes + 0.0012 * self.liner
+        heavy = 0.0007 + 0.0003 * self.lashes + 0.0010 * self.liner
         line = np.vstack([top + [0, 0.0003], top[-1] + [0.0018 + 0.003 * self.liner, 0.0008 + 0.0022 * self.liner]])
         self._lay(self._line(line, np.append(heavy * (0.45 + 0.75 * k), 0.0002), 0.0005), lash, 0.72 + 0.28 * max(self.lashes, self.liner))
-        self._lay(self._line(bottom - [0, 0.0003], 0.0003 + 0.0006 * k, 0.0008), self._skin * 0.35, 0.30 + 0.35 * self.lashes)
+        self._lay(self._line(bottom - [0, 0.0003], 0.0003 + 0.0006 * k, 0.0008), self._skin * 0.35, 0.45 + 0.35 * self.lashes)
         # The crease of the lid.
         self._tint(self._line(top[1:-1] + np.column_stack([0 * k[1:-1], 0.0034 + 0.0016 * np.sin(np.pi * k[1:-1])]),
                               0.0011 * np.sin(np.pi * k[1:-1]) + 0.0002, 0.0012) * 0.6, [0.62, 0.45, 0.42])
@@ -330,11 +348,11 @@ class BodyFaceTextureGenerator(TextureGenerator):
         thick, n = self.brow_thickness, 24
         f = np.linspace(0, 1, n)
         x = 0.0125 + 0.0425 * f
-        y = (0.7497 + 0.0062 * self.brow_arch * np.sin(np.pi * np.clip(f / 1.3, 0, 1)) ** 1.4 - 0.0045 * _ramp(f, 0.62, 1.0)
-             + 0.004 * self.brow_angle * (f - 0.3))
-        half = 0.0036 * thick * np.sqrt(np.clip(f / 0.2 + 0.12, 0, 1)) * (1 - 0.82 * np.clip((f - 0.4) / 0.6, 0, 1) ** 1.3)
+        y = (0.7470 + 0.0048 * self.brow_arch * np.sin(np.pi * np.clip(f / 1.3, 0, 1)) ** 1.4 - 0.0045 * _ramp(f, 0.62, 1.0)
+             + 0.008 * (self.brow_angle - 0.45 * (1 - self.masculine)) * (f - 0.35))
+        half = 0.0033 * thick * np.sqrt(np.clip(f / 0.25 + 0.05, 0, 1)) * (1 - 0.82 * np.clip((f - 0.4) / 0.6, 0, 1) ** 1.3)
         colour = self._roots
-        self._lay(self._line(np.column_stack([x, y]), 1.7 * half, 0.0028), colour, 0.62)
+        self._lay(self._line(np.column_stack([x, y]), 1.5 * half, 0.0030), colour, 0.55)
         along = np.gradient(y) / np.gradient(x)
         for side in (1, -1):
             for _ in range(int(210 * min(thick, 1.5))):
@@ -379,9 +397,17 @@ class BodyFaceTextureGenerator(TextureGenerator):
         """The roots: hair colour coming in under the edge of the hair, so it doesn't end at a cut."""
         if self.hairline <= 0:
             return
-        y = self._y - 0.012 * np.clip(1 - np.abs(self._x) / 0.02, 0, 1)
+        y = self._y
         across = np.abs(np.arctan2(self._x, self._z - AXIS))
-        line = np.interp(across, [0.0, 0.5, 0.9, 1.15, 1.35], [0.803, 0.800, 0.785, 0.755, 0.72])
+        line = np.interp(across, [0.0, 0.5, 0.9, 1.15, 1.35], [0.798, 0.795, 0.780, 0.750, 0.715])
         noise = fractal_noise(self.width, self.width, octaves=2, scale=60.0, seed=self._seed_for(3, default=4))
-        cover = _ramp(y - line + 0.004 * noise / max(np.abs(noise).max(), 1e-9), -0.006, 0.008)
-        self._lay(cover, self._roots * 0.85, 0.85 * self.hairline)
+        cover = _ramp(y - line + 0.003 * noise / max(np.abs(noise).max(), 1e-9), -0.007, 0.010)
+        roots = self._roots if self.roots is None else _seen(self.roots) * 0.9
+        self._lay(cover, roots * 0.85, 0.8 * self.hairline)
+        for _ in range(int(900 * self.hairline)):               # and fine hairs growing out of it, back and up
+            px = rng.uniform(-0.062, 0.062)
+            turn = abs(np.arctan2(px, 0.085))
+            py = float(np.interp(turn, [0.0, 0.5, 0.9, 1.15, 1.35], [0.798, 0.795, 0.780, 0.750, 0.715])) + rng.uniform(-0.007, 0.008)
+            lean = np.radians(90) - 9.0 * px + rng.normal(0, 0.25)
+            long = rng.uniform(0.004, 0.009)
+            self._hair((px, py), (px + np.cos(lean) * long, py + np.sin(lean) * long), 0.0006, roots * rng.uniform(0.7, 1.1), 0.6)
