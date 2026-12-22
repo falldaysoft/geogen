@@ -60,6 +60,12 @@ params:
   expression:     { default: neutral, choices: [neutral, happy, laughing, playful, coy, sad, angry, surprised, worried, smug, thoughtful, disgusted] }   # the face at rest
   brow_thickness: { default: 1.1 }
   brow_arch:      { default: 0.8 }
+  brow_angle:     { default: 0.0 }    # -1 the outer ends low .. 1 high
+  moles:          { default: 0 }
+  liner:          { default: 0.0 }    # make-up: a line along the lid with a wing, 0 .. 1
+  eye_shadow:     { default: none, choices: [none, taupe, brown, rose, gold, smoky, plum, blue, green] }
+  lipstick:       { default: none, choices: [none, nude, pink, rose, coral, red, berry, plum] }
+  face_seed:      { default: 0 }      # where the freckles, moles and brow hairs fall (0 .. 5)
   seat_height:    { default: 0.45 }   # seat the sit poses plant the feet for (floor to seat)
   table_height:   { default: 0.74 }
   sill_height:    { default: 0.95 }
@@ -226,6 +232,8 @@ body:
     ancestry: { african: "{african}", asian: "{asian}", caucasian: "{max(0.05, 1 - african)}" }
     proportions: 0.6
     head: "{1.12 * head_size}"
+    soften: 0.6
+    ease: 0.8
     girth: { arm: "{limb_s}", leg: "{limb_s}" }
     sliders:                          # -1 .. 1; the constants are the house style (big eyes, soft features)
       hips: "{hips_s}"
@@ -284,6 +292,12 @@ body:
     stubble: "{stubble}"
     brow_thickness: "{brow_thickness}"
     brow_arch: "{brow_arch}"
+    brow_angle: "{brow_angle}"
+    moles: "{moles}"
+    liner: "{liner}"
+    eye_shadow: "{eye_shadow}"
+    lip_color: "{lipstick}"
+    seed: "{face_seed}"
   skeleton: skeletons/humanoid.yaml
   skeleton_params:
     height: "{height}"

@@ -13,6 +13,8 @@
       sliders: {nose_width: 0.3, hips: -0.2}    # -1 .. 1, any slider the file holds
       head: 1.05                                # head size against the body's
       girth: {arm: 1.0, leg: 1.0}               # thickness of the limbs
+      soften: 0.6                               # 0 .. 1: the face's planes and folds rounded off (not lids, lips or nostrils)
+      ease: 0.7                                 # 0 .. 1: the same for what expressions add, so a smile lifts the cheek and doesn't crease it
 
 The mesh is modelled standing with its arms out and down and its elbows a little bent. ``fit``
 moves it onto the skeleton: each limb is stretched along its bones to the skeleton's lengths, the
@@ -37,7 +39,7 @@ from ..fields import known_keys
 
 CUP_GROWTH = 0.28            # how much larger each step of the cup slider past 1 is
 BASE_KEYS = {"mesh", "gender", "age", "muscle", "weight", "ancestry", "proportions", "sliders", "head", "girth",
-             "expressions", "skin"}
+             "expressions", "skin", "soften", "ease"}
 TORSO = ("Hips", "Spine", "Chest", "UpperChest", "Neck", "LeftShoulder", "RightShoulder")
 DIGITS = ("Thumb", "Index", "Middle", "Ring", "Little")
 
@@ -46,6 +48,7 @@ class BaseMesh:
     """The packed base mesh (read only, shared)."""
 
     def __init__(self, path: Path) -> None:
+        self.path = str(path)
         with np.load(path) as f:
             self.data = {k: f[k] for k in f.files}
         d = self.data
@@ -109,7 +112,42 @@ def morph(base: BaseMesh, spec: dict) -> NDArray:
             base.add(v, target, min(abs(value), 1.0) if name == "cup" else abs(value))
         if name == "cup" and value > 1.0:
             _enlarge(base, v, target, 1.0 + CUP_GROWTH * (value - 1.0))
-    return v
+    return _soften(base, v, float(spec.get("soften", 0.0)), 14)
+
+
+@lru_cache(maxsize=4)
+def _flesh(path: str):
+    """The head's fleshy parts: (rows, the average over each one's neighbours as a sparse matrix, how free it is to
+    move 0..1). Lids, lips, nostrils and ears hold their shape."""
+    from scipy.sparse import csr_matrix, diags
+
+    base = load_base(path)
+    v, quads = base.vertices, base.quads("body")[0]
+    quads = quads[(v[quads][:, :, 1] > 0.585).all(axis=1)]
+    rows, f = np.unique(quads, return_inverse=True)
+    f = f.reshape(-1, 4)
+    a, b = f.ravel(), np.roll(f, -1, axis=1).ravel()
+    link = csr_matrix((np.ones(2 * len(a)), (np.r_[a, b], np.r_[b, a])), shape=(len(rows), len(rows)))
+    link.data[:] = 1.0
+    link = diags(1 / np.asarray(link.sum(axis=1)).ravel()) @ link
+    x, y, z = np.abs(v[rows, 0]), v[rows, 1], v[rows, 2]
+    away = lambda cx, cy, rx, ry: np.clip((np.hypot((x - cx) / rx, (y - cy) / ry) - 1.0) / 0.55, 0, 1)    # noqa: E731
+    free = away(0.031, 0.7285, 0.019, 0.0125) * away(0.0, 0.661, 0.030, 0.0135) * away(0.0, 0.688, 0.0185, 0.0125)
+    free = free * np.clip((0.070 - x) / 0.006, 0, 1) * np.clip((z - 0.02) / 0.02, 0, 1) * np.clip((y - 0.60) / 0.015, 0, 1)
+    return rows, link, free
+
+
+def _soften(base: BaseMesh, values: NDArray, amount: float, passes: int) -> NDArray:
+    if amount <= 0:
+        return values
+    rows, link, free = _flesh(base.path)
+    x = values[rows].copy()
+    rate = (0.6 * min(amount, 1.0) * free)[:, None]
+    for _ in range(passes):
+        x += rate * (link @ x - x)
+    values = values.copy()
+    values[rows] = x
+    return values
 
 
 def _enlarge(base: BaseMesh, v: NDArray, target: str, scale: float) -> None:
@@ -140,7 +178,7 @@ def expression_deltas(base: BaseMesh, spec: dict) -> dict[str, NDArray]:
                 raise ValueError(f"body.base: expression '{name}': unknown '{source}'. Known: {base.expressions}")
             base.add(d, f"face/{source}/female", float(share) * (1 - gender))
             base.add(d, f"face/{source}/male", float(share) * gender)
-        out[name] = d
+        out[name] = _soften(base, d, float(spec.get("ease", 0.0)), 18)
     return out
 
 

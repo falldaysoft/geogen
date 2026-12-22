@@ -26,7 +26,7 @@ PARTS = {"body": ["body"], "eyes": ["helper-l-eye", "helper-r-eye"],
          "teeth": ["helper-upper-teeth", "helper-lower-teeth"], "tongue": ["helper-tongue"],
          "cloth": ["helper-tights"]}
 SCALE = 0.1                    # decimetres -> metres
-DRAWN = 11500                 # triangles in the body as drawn (the base has 26.8k)
+DRAWN = 13600                 # triangles in the body as drawn (the base has 26.8k)
 QUANTUM = 2e-5                 # m per step of a stored offset
 FINGERS = {2: "Index", 3: "Middle", 4: "Ring", 5: "Little"}
 
@@ -218,10 +218,8 @@ def drawn_faces(v: np.ndarray, quads: np.ndarray) -> np.ndarray:
     tri = np.vstack([quads[:, [0, 1, 2]], quads[:, [0, 2, 3]]])
     x, y, z = np.abs(v[:, 0]), v[:, 1], v[:, 2]
     worth = np.ones(len(v))
-    face = (y > 0.6) & (z > 0.07) & (x < 0.065)
-    worth[face] = 30.0
-    worth[face & (np.abs(y - 0.7286) < 0.014) & (x > 0.01)] = 1e5          # eyelids
-    worth[face & (np.abs(y - 0.661) < 0.017) & (x < 0.03)] = 1e5           # lips
+    face = (y > 0.6) & (z > 0.055) & (x < 0.068)
+    worth[face] = 1e5                                                        # every face of it: it is looked at closely, and it moves
     worth[(y > 0.74) & ~face & (z > 0.02)] = 6.0                             # the hairline
     worth[y < v[:, 1].min() + 0.1] = 0.3                                     # feet are in shoes
     return thin(v, tri, worth, DRAWN)

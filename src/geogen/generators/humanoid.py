@@ -200,6 +200,40 @@ def face_material(spec: dict, skin):
     return _face_materials[key]
 
 
+PAINT_KEYS = {"eye_color", "freckles", "moles", "lashes", "liner", "eye_shadow", "eye_shadow_strength", "lip_color", "lip_strength",
+              "blush", "stubble", "brow_thickness", "brow_arch", "brow_angle", "brow_color", "hairline", "seed"}
+LIPSTICKS = {"none": None, "nude": (0.52, 0.22, 0.17), "pink": (0.72, 0.18, 0.25), "rose": (0.50, 0.10, 0.14), "coral": (0.80, 0.17, 0.10),
+             "red": (0.55, 0.015, 0.025), "berry": (0.30, 0.02, 0.07), "plum": (0.17, 0.02, 0.07)}
+EYE_SHADOWS = {"none": None, "taupe": (0.26, 0.16, 0.12), "brown": (0.16, 0.07, 0.04), "rose": (0.52, 0.18, 0.19), "gold": (0.62, 0.36, 0.12),
+               "smoky": (0.05, 0.04, 0.045), "plum": (0.20, 0.05, 0.16), "blue": (0.10, 0.20, 0.42), "green": (0.10, 0.26, 0.17)}
+_body_faces: dict = {}
+BODY_FACE_TEXTURE = 1024          # texels across the map round a slider body's face
+
+
+def body_face_material(paint: dict, tone, hair, masculine: float, age: float, mesh: str, skin):
+    """The painted face of a slider body (textures/face.py). What it draws is rounded a little, so people
+    who would look the same share it."""
+    from ..materials.material import Material
+    from ..textures.face import BodyFaceTextureGenerator
+
+    known_keys(paint, PAINT_KEYS, "body.paint")
+    near = lambda x, step=0.1: round(round(float(x) / step) * step, 3)   # noqa: E731
+    params = {k: near(paint[k]) for k in ("freckles", "lashes", "liner", "lip_strength", "blush", "stubble", "brow_thickness",
+                                          "brow_arch", "brow_angle", "hairline") if k in paint}
+    params |= {"skin": tuple(near(c, 0.04) for c in tone), "hair": tuple(near(c, 0.01) for c in hair), "moles": int(paint.get("moles", 0)),
+               "masculine": near(masculine, 0.25), "age": near(age), "shadow_strength": near(paint.get("eye_shadow_strength", 0.6)),
+               "lip_color": _color(paint.get("lip_color") or "none", LIPSTICKS, "lipstick"),
+               "shadow": _color(paint.get("eye_shadow") or "none", EYE_SHADOWS, "eye shadow"),
+               "seed": 71 + int(paint.get("seed", 0)) % 6, "mesh": mesh}
+    key = (skin.name, tuple(sorted((k, str(v)) for k, v in params.items())))
+    if key not in _body_faces:
+        n = BODY_FACE_TEXTURE
+        gen = BodyFaceTextureGenerator(width=n, height=n, base_color=getattr(skin.texture_generator, "base_color", (236, 204, 184)), **params)
+        _body_faces[key] = Material(name="face", texture_generator=gen, texture_size=(n, n), roughness=1.0, metallic=0.0,
+                                    normal_strength=0.0, tile_size=(1.0, 1.0))
+    return _body_faces[key]
+
+
 _eye_materials: dict = {}
 
 
@@ -1035,10 +1069,11 @@ def build_humanoid(spec: dict, name: str, material_loader, assets_dir: Path, par
 
         brow = np.asarray(_color(spec.get("brow_color", spec.get("hair_color", "brown")), HAIR_COLORS, "hair colour"))
         brow = brow * min(1.0, BROW_LUMINANCE / max(float(brow @ [0.2126, 0.7152, 0.0722]), 1e-6)) * 0.5 + np.asarray(tone) * 0.05
+        base_file, paint = str(content_roots.find(base_spec["mesh"], assets_dir)), spec.get("paint") or {}
         person = build_person(
-            load_base(str(content_roots.find(base_spec["mesh"], assets_dir))), spec, skeleton, fitted_garments, tone,
-            {"skin": skin, "plain": material_loader.load("face_plain"),
-             "eye": eye_material(_color((spec.get("paint") or {}).get("eye_color", "brown"), EYE_COLORS, "eye colour"))}, brow, tucked=bool(loose))
+            load_base(base_file), spec, skeleton, fitted_garments, tone,
+            {"skin": skin, "face": body_face_material(paint, tone, brow, base_spec.get("gender", 0.5), base_spec.get("age", 0.2), base_file, skin), "plain": material_loader.load("face_plain"),
+             "eye": eye_material(_color(paint.get("eye_color", "brown"), EYE_COLORS, "eye colour"))}, tucked=bool(loose))
         mesh, face_part, covered = person.body, person.face, person.covered
         head, head_origin = person.head, person.head.origin
         slot_of = [g["slot"] for g in worn if g["slot"] is not None]

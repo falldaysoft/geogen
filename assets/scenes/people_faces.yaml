@@ -1,0 +1,46 @@
+# Faces to look at closely: features, make-up, ages and expressions (docs/make_people_shot.py shoots the poses; this is for the heads).
+name: people_faces
+
+slots:
+  mia: { position: [-10.5, 0, 0], facing: south }
+  zoe: { position: [-7.5, 0, 0], facing: south }
+  ivy: { position: [-4.5, 0, 0], facing: south }
+  ada: { position: [-1.5, 0, 0], facing: south }
+  ana: { position: [1.5, 0, 0], facing: south }
+  leo: { position: [4.5, 0, 0], facing: south }
+  sam: { position: [7.5, 0, 0], facing: south }
+  joe: { position: [10.5, 0, 0], facing: south }
+
+place:
+  mia:
+    asset: characters/humanoid.yaml
+    slot: mia
+    params: { preset: [feminine], hair_style: long, hair_color: dark_brown, skin_tone: 0.15, outfit: tank_jeans, top_color: coral, expression: happy, lipstick: rose, lashes: 0.6 }
+  zoe:
+    asset: characters/humanoid.yaml
+    slot: zoe
+    params: { preset: [feminine, slim], hair_style: ponytail, hair_color: blonde, skin_tone: 0.08, outfit: cami_jeans, top_color: white, expression: coy, eye_color: blue, lipstick: pink, eye_shadow: taupe, liner: 0.5, lashes: 0.7 }
+  ivy:
+    asset: characters/humanoid.yaml
+    slot: ivy
+    params: { preset: [feminine, slim], hair_style: bun, hair_color: auburn, skin_tone: 0.05, outfit: v_neck_jeans, top_color: olive, eye_color: green, freckles: 0.7, brow_thickness: 1.0 }
+  ada:
+    asset: characters/humanoid.yaml
+    slot: ada
+    params: { preset: [feminine], hair_style: afro, hair_color: black, skin_tone: 0.85, outfit: tank_jeans, top_color: teal, expression: laughing, lipstick: berry, eye_shadow: gold, lashes: 0.8 }
+  ana:
+    asset: characters/humanoid.yaml
+    slot: ana
+    params: { preset: [feminine], hair_style: bob, hair_color: black, skin_tone: 0.3, asian: 0.9, outfit: strapless_dress, top_color: red, expression: playful, lipstick: red, liner: 1.0, lashes: 0.6 }
+  leo:
+    asset: characters/humanoid.yaml
+    slot: leo
+    params: { preset: [masculine, slim], hair_style: crop, hair_color: brown, skin_tone: 0.2, outfit: jeans_tee, top_color: navy, expression: smug, stubble: 0.5, brow_thickness: 1.3 }
+  sam:
+    asset: characters/humanoid.yaml
+    slot: sam
+    params: { preset: [masculine], hair_style: crop, hair_color: black, skin_tone: 0.9, outfit: smart, top_color: mustard, expression: happy, stubble: 0.3, brow_thickness: 1.3 }
+  joe:
+    asset: characters/humanoid.yaml
+    slot: joe
+    params: { preset: [masculine, stocky], hair_style: buzz, hair_color: grey, skin_tone: 0.3, outfit: casual, top_color: olive, expression: angry, age: 0.8, stubble: 0.6, belly: 0.5 }

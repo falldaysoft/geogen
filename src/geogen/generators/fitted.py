@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 import numpy as np
 from numpy.typing import NDArray
 
+from ..textures.face import on_map, place
 from ..core import meshops
 from ..core.mesh import Mesh
 from ..core.skeleton import Skeleton
@@ -566,69 +567,19 @@ def lay_cloth(mesh: Mesh, cloth: NDArray, skeleton: Skeleton) -> tuple[Mesh | No
     return out, source
 
 
-def _mask(base: BaseMesh, *targets: str, lo: float = 0.1, hi: float = 0.4) -> NDArray:
-    """0..1 per base vertex: where these targets move the surface."""
-    out = np.zeros(len(base.vertices))
-    for t in targets:
-        rows, d = base.delta(t)
-        m = np.linalg.norm(d, axis=1)
-        out[rows] = np.maximum(out[rows], m / m.max())
-    return smoothstep((out - lo) / (hi - lo))
-
-
-def face_paint(base: BaseMesh, spec: dict, tone: NDArray) -> NDArray:
-    """RGB per base vertex: skin with lips, cheeks, lids and beard."""
+def face_paint(base: BaseMesh, tone: NDArray) -> NDArray:
+    """RGB per base vertex: the skin tone, dark inside the mouth. (The rest is the face map's: textures/face.py.)"""
     v = base.vertices
     rgb = np.tile(np.asarray(tone, dtype=np.float64), (len(v), 1))
-
-    def paint(cover: NDArray, colour, amount: float) -> None:
-        nonlocal rgb
-        a = np.clip(cover * amount, 0, 1)[:, None]
-        rgb = rgb * (1 - a) + np.asarray(colour) * a
-
-    dark = 1 - float(np.mean(tone))
-    warm = tone * np.array([1.0, 0.62, 0.55])
-    head = v[:, 1] > 0.6
-    # A little warmth where blood shows: cheeks, nose tip, ears.
-    front = np.clip((v[:, 2] - 0.09) / 0.03, 0, 1)
-    cheeks = np.exp(-(((np.abs(v[:, 0]) - 0.045) / 0.02) ** 2 + ((v[:, 1] - 0.697) / 0.018) ** 2)) * front
-    nose = np.exp(-((v[:, 0] / 0.014) ** 2 + ((v[:, 1] - 0.692) / 0.012) ** 2)) * front
-    ears = head * np.clip((np.abs(v[:, 0]) - 0.07) / 0.01, 0, 1)
-    paint(cheeks, warm, 0.22 + 0.5 * float(spec.get("blush", 0.1)))
-    paint(nose, warm, 0.2)
-    paint(ears, warm, 0.3)
-    freckles = float(spec.get("freckles", 0.0))
-    if freckles > 0:
-        spots = np.random.default_rng(3).random(len(v)) ** 5
-        band = np.exp(-((v[:, 1] - 0.703) / 0.014) ** 2) * front * (np.abs(v[:, 0]) < 0.06)
-        paint(band * spots, tone * np.array([0.72, 0.5, 0.38]), 0.9 * freckles)
-    beard = float(spec.get("stubble", 0.0))
-    if beard > 0:
-        jaw = head * smoothstep((0.683 - v[:, 1] + 0.45 * np.clip(np.abs(v[:, 0]) - 0.03, 0, 1)) / 0.012) * smoothstep((v[:, 1] - 0.605) / 0.02)
-        jaw *= smoothstep((v[:, 2] - 0.035) / 0.02)
-        paint(jaw, tone * 0.38, 0.55 * beard)
-    lids = _mask(base, "face/left_blink/female", "face/right_blink/female", lo=0.35, hi=0.9)
-    paint(lids, tone * np.array([0.8, 0.6, 0.55]), 0.12 + 0.4 * float(spec.get("lashes", 0.0)))
-    # Lips: inside their outline on the base face (its cupid's bow, corners and lower edge).
     x, dy = np.abs(v[:, 0]), v[:, 1] - MOUTH[1]
-    lip_x = [0.0, 0.007, 0.015, 0.021, 0.0245, 0.026]
-    above = np.interp(x, lip_x, [0.0106, 0.0118, 0.0088, 0.0045, 0.001, -0.004])
-    below = np.interp(x, lip_x, [0.0112, 0.0108, 0.0085, 0.0045, 0.001, -0.004])
-    room = np.minimum(above - dy, dy + below)
-    mouth = smoothstep((room + 0.0006) / 0.0014) * (v[:, 2] > 0.13)
-    colour = spec.get("lip_color")
-    natural = tone * np.array([0.9, 0.62, 0.6])
-    strong = np.asarray(colour) if colour is not None else np.array([0.66, 0.24, 0.26]) * (1 - 0.35 * dark)
-    s = float(spec.get("lip_strength", 0.4))
-    paint(mouth, natural * (1 - s) + strong * s, 0.85)
-    # Where the lips meet, and inside: dark.
-    inside = (x < 0.0255) & (np.abs(dy) < 0.005) & (v[:, 2] < np.interp(x, [0, 0.008, 0.015, 0.021, 0.026], [0.1522, 0.151, 0.1465, 0.1435, 0.139]))
-    paint(inside & (v[:, 2] > 0.06), tone * np.array([0.36, 0.14, 0.13]), 1.0)
+    inside = (x < 0.0255) & (np.abs(dy) < 0.005) & (v[:, 2] > 0.06)
+    inside &= v[:, 2] < np.interp(x, [0, 0.008, 0.015, 0.021, 0.026], [0.1522, 0.151, 0.1465, 0.1435, 0.139])
+    rgb[inside] *= [0.36, 0.14, 0.13]
     return rgb
 
 
-def face_mesh(base: BaseMesh, fitted: Fitted, spec: dict, colours: dict, materials: dict) -> Mesh:
-    """The head with its eyes, lashes, brows and teeth, and the expressions as morph targets."""
+def face_mesh(base: BaseMesh, fitted: Fitted, spec: dict, materials: dict) -> Mesh:
+    """What goes with the head's skin: eyes, lashes and teeth, with the expressions as morph targets."""
     deltas = expression_deltas(base, spec["base"])
     offsets = {n: np.einsum("vij,vj->vi", fitted.unpose @ fitted.reshape, d) for n, d in deltas.items()}
     rest = fitted.rest
@@ -691,60 +642,13 @@ def face_mesh(base: BaseMesh, fitted: Fitted, spec: dict, colours: dict, materia
     parts.append(Mesh(points, fan, normals=np.tile([0.0, 0.0, 1.0], (13, 1)), uvs=np.zeros((13, 2)), material=materials["plain"],
                       colors=np.tile([0.13, 0.04, 0.04, 1.0], (13, 1)), joints=fitted.joints[at], weights=fitted.weights[at],
                       morphs={k: np.zeros((13, 3)) for k in offsets}))
-    brows(base, fitted, spec, colours["brow"], materials["plain"], add)
     return Mesh.merge(parts)
 
 
-def brows(base: BaseMesh, fitted: Fitted, spec: dict, colour, material, add) -> None:
-    """Eyebrows: a low ridge laid on the skin along the brow, thick inside and tapering out, following
-    the skin's vertices under it (so every expression moves it)."""
-    from scipy.spatial import cKDTree
-
-    v = base.vertices
-    rows = np.unique(base.quads("body")[0])
-    rows = rows[(v[rows, 1] > 0.72) & (v[rows, 1] < 0.8) & (v[rows, 2] > 0.09)]
-    skin_n = vertex_normals(fitted.rest, triangles(base.quads("body")[0], fitted.rest))
-    tree = cKDTree(v[rows][:, :2])
-    arch, thick = float(spec.get("brow_arch", 0.8)), float(spec.get("brow_thickness", 1.0))
-    steps = 18
-    for sign in (1, -1):
-        f = np.linspace(0, 1, steps)
-        x = 0.0135 + 0.040 * f
-        y = 0.7525 + 0.0052 * arch * np.sin(np.pi * np.clip(f / 1.25, 0, 1)) ** 1.3 - 0.004 * smoothstep((f - 0.65) / 0.35)
-        half = 0.003 * thick * np.sqrt(np.clip(f / 0.16 + 0.06, 0, 1)) * (1 - 0.85 * np.clip((f - 0.35) / 0.65, 0, 1) ** 1.4)
-        pts, nrm, follow = [], [], []
-        for across, lift in ((-1.0, -0.0006), (-0.4, 0.0012), (0.4, 0.0013), (1.0, -0.0006)):
-            q = np.column_stack([sign * x, y + across * half])
-            dist, i = tree.query(q, k=6)
-            w = 1 / np.maximum(dist, 1e-4) ** 2
-            w /= w.sum(axis=1, keepdims=True)
-            r = rows[i]
-            # On the tangent plane at each near vertex, blended.
-            flat = np.einsum("nk,nki->ni", w, fitted.rest[r])
-            size = fitted.head[0]
-            shift = np.column_stack([(q - np.einsum("nk,nki->ni", w, v[r][..., :2])) * size, np.zeros(len(q))])
-            n = np.einsum("nk,nki->ni", w, skin_n[r])
-            n /= np.linalg.norm(n, axis=1, keepdims=True)
-            shift[:, 2] = -(shift[:, 0] * n[:, 0] + shift[:, 1] * n[:, 1]) / np.maximum(n[:, 2], 0.3)
-            pts.append(flat + shift + n * lift * size)
-            nrm.append(n)
-            follow.append(rows[i[:, 0]])
-        n = steps
-        faces = []
-        for k in range(3):
-            for i in range(n - 1):
-                a, b, c, d = k * n + i, k * n + i + 1, (k + 1) * n + i + 1, (k + 1) * n + i
-                faces += [[a, b, c], [a, c, d]]
-        faces = np.array(faces)
-        if sign < 0:
-            faces = faces[:, ::-1]
-        add(None, faces, colour, material, points=np.vstack(pts), normals=np.vstack(nrm), follow=np.concatenate(follow))
-
-
 def build_person(base: BaseMesh, spec: dict, skeleton: Skeleton, garments: list[tuple[dict, tuple, object]],
-                 tone, materials: dict, brow_rgb, tucked: bool = False) -> Person:
+                 tone, materials: dict, tucked: bool = False) -> Person:
     """The drawn meshes of a slider body in its clothes. ``garments``: [(definition, rgb, material)], any
-    order (the highest ``layer`` is outermost); ``materials``: skin, eye, plain."""
+    order (the highest ``layer`` is outermost); ``materials``: skin, face, eye, plain."""
     from . import basebody
 
     b = spec["base"]
@@ -759,7 +663,7 @@ def build_person(base: BaseMesh, spec: dict, skeleton: Skeleton, garments: list[
     height = float(skeleton.landmarks["head_top"][1])
     tailor = Tailor(base, fitted, skeleton, height / 1.7)
     tone = np.asarray(tone, dtype=np.float64)
-    skin_rgb = face_paint(base, spec.get("paint") or {}, tone)
+    skin_rgb = face_paint(base, tone)
 
     quads = base.quads("body")[0]
     faces = triangles(quads, fitted.modelled)
@@ -822,7 +726,7 @@ def build_person(base: BaseMesh, spec: dict, skeleton: Skeleton, garments: list[
     covered.insert(0, (hidden[rows][f] > SKIN_MARGIN).all(axis=1))
     body = Mesh.merge(parts)
 
-    face = face_mesh(base, fitted, spec, {"brow": brow_rgb}, materials)
+    face = face_mesh(base, fitted, spec, materials)
     rows, f = np.unique(faces[is_face], return_inverse=True)
     offsets = {n: np.einsum("vij,vj->vi", (fitted.unpose @ fitted.reshape)[rows], d[rows])
                for n, d in expression_deltas(base, b).items()}
@@ -831,7 +735,16 @@ def build_person(base: BaseMesh, spec: dict, skeleton: Skeleton, garments: list[
                      colors=np.column_stack([skin_rgb[rows], np.ones(len(rows))]))
     round_ = head_skin.vertices - [0.0, 0.0, float(np.median(head_skin.vertices[:, 2])) - 0.02]
     head_skin.uvs = np.column_stack([np.arctan2(round_[:, 0], round_[:, 2]) * 0.085, round_[:, 1]])
-    face = Mesh.merge([head_skin, face])
+    # The front of it wears the face map, the rest plain skin.
+    painted = on_map(base.vertices[rows])[head_skin.faces].all(axis=1)
+    pieces = []
+    for front in (True, False):
+        used, g = np.unique(head_skin.faces[painted == front], return_inverse=True)
+        piece = head_skin.take(used, faces=g.reshape(-1, 3))
+        if front:
+            piece.uvs, piece.material = place(base.vertices[rows[used]]), materials["face"]
+        pieces.append(piece)
+    face = Mesh.merge([*pieces, face])
 
     # The head for hair to grow on: centred on the skull.
     size, eye = fitted.head
