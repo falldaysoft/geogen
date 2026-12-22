@@ -158,6 +158,8 @@ func select(npc: GeogenNpc) -> void:
     if npc != selected or not active:
         selected_changed.emit.call_deferred(npc)
     selected = npc
+    if _here(npc) and npc.feelings != null:
+        npc.feelings.asked()            # clicked: what is on their mind
     if playing:                         # the HUD is theirs: what they carry, their quests, their numbers
         _hud.actor = WorldLoader.actor_id(npc) if _here(npc) else "player"
     thing = ""
@@ -211,6 +213,8 @@ func click(at: Vector2, camera: Camera3D, choose := true) -> String:
             person = npc
     if person != null:
         if choose and _here(selected) and person != selected and pick(WorldLoader.npc_uid(person)):
+            if person.feelings != null:
+                person.feelings.asked()
             return thing
         select(person)
         return WorldLoader.npc_uid(person)

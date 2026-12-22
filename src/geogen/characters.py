@@ -173,6 +173,11 @@ def _person(path: str | Path, seed: int, overrides: dict[str, Any] | None) -> di
     return _resolve(full, rng, dict(overrides or {}))
 
 
+def body_asset(assets_dir: Path, path: str | Path) -> Path:
+    """The body asset an archetype's people are built from (the same whoever is drawn)."""
+    return roots.find(_person(roots.find(path, assets_dir), 0, None)["body"], assets_dir)
+
+
 def load_character(loader, assets_dir: Path, path: str | Path, seed: int = 0,
                    overrides: dict[str, Any] | None = None):
     """Build the archetype's person for ``seed`` (a body asset node, tagged and annotated)."""

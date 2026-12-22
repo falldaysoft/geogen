@@ -24,6 +24,7 @@ from ..core.meshops import boundary_loops, closest_on_triangles, dot as _dot, po
 from ..core.node import SceneNode
 from ..core.skin import apply_blended, blended_matrices
 from ..core.transform import matrix_from_quat, quat_axis_angle, quat_from_matrix
+from .clips import gait_of
 
 SIDES = {"Left": 1.0, "Right": -1.0}                    # and which way along the body's X is out
 ARM = ("UpperArm", "LowerArm", "Hand", "Thumb", "Index", "Middle", "Ring", "Little")
@@ -464,7 +465,7 @@ def clear_arms(root: SceneNode, shells: list[dict] | None = None) -> dict:
         if static:
             times = np.array([0.0])
         else:
-            count = clip.samples or SAMPLES.get(clip.name, DEFAULT_SAMPLES)
+            count = clip.samples or SAMPLES.get(gait_of(clip.name), DEFAULT_SAMPLES)
             times = np.linspace(0.0, clip.duration, count + 1)[:None if not clip.loop else -1]
         # A clip that is another played backwards needs what that one does; one that runs between
         # two static poses starts and ends as they are.

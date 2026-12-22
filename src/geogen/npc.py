@@ -115,7 +115,7 @@ POSE_AT = {"anchor", "approach"}
 
 NPC_KEYS = {"kind", "version", "body", "speed", "turn_speed", "radius", "needs", "preferences",
             "activities", "scoring", "home_margin", "flags", "seed", "affordance_tags", "wander", "routine", "attention",
-            "reach", "carry", "jump", "fly", "climb", "wants", "senses", "reacts", "memory", "planner", "offers", "relations", "skips", "life"}
+            "reach", "carry", "jump", "fly", "climb", "wants", "senses", "reacts", "memory", "planner", "offers", "relations", "skips", "life", "feelings"}
 # A need (geogen.101.2): 0 (desperate) .. 1 (satisfied).
 NEED_KEYS = {
     "initial": "where it starts, 0..1 (default 0.5)",
@@ -144,6 +144,21 @@ CHAPTER_KEYS = {
                "entering, for good (each rect, in world metres, joins their home and must touch it)",
     "tends": "{interaction: state}: every interaction of that name goes to that state on entering",
 }
+# `feelings:` (geogen.115.7): what can be seen and heard of how an NPC feels, whatever it decides.
+# Nothing here changes a decision; a gait changes how fast it walks.
+FEELING_KEYS = {
+    "thinks": "{need or tag: icon}: the picture in the thought balloon when that is what it is after: a need its plan "
+              "fills, or a tag of what one of its goals or its chapter's hopes is about",
+    "gaits": "{name: {below, above, speed}}: the first whose `below: {need or mood: level}` (any of them) or `above:` "
+             "(all of them) holds is how it walks and stands: the body's `walk_<name>` and `idle_<name>` clips, at "
+             "`speed` times its own",
+    "voice": "{pitch: [lo, hi] Hz, pace: [lo, hi] syllables/s}: it babbles (no words) when it talks; `seed` picks "
+             "where in each range",
+}
+# The pictures a thought balloon can show (runtime/godot/scripts/thought_icons.gd draws them).
+FEELING_ICONS = {"food", "bed", "wash", "look", "tidy", "company", "fun", "toilet", "flower", "sprout", "book", "cook",
+                 "armchair", "person", "heart", "heartbreak", "idea"}
+VOICE_DEFAULTS = {"pitch": [120.0, 260.0], "pace": [4.0, 7.0]}
 LIFE_UNTIL = {"practice", "knows", "world"}
 LIFE_BECOMES = {"preferences", "needs", "home"}
 # `planner:` (geogen.101.4; true for these): the NPC decides by plans, chains of affordances found
@@ -681,6 +696,7 @@ def _definition(data: dict[str, Any], path: str | Path) -> dict[str, Any]:
         **_planner(data.get("planner"), f"{path}: planner"),
         **_social(data.get("offers"), data.get("relations"), actions, needs, str(path)),
         **_life(data.get("life"), needs, f"{path}: life"),
+        **_feelings(data.get("feelings"), needs, f"{path}: feelings"),
     }
 
 
@@ -785,6 +801,40 @@ def _life(spec: Any, needs: dict, where: str) -> dict[str, Any]:
             out["tends"] = {str(k): str(v) for k, v in chapter["tends"].items()}
         chapters.append(out)
     return {"life": {"practice": practice, "chapters": chapters, **({"goals": goals} if goals else {})}}
+
+
+def _feelings(spec: Any, needs: dict, where: str) -> dict[str, Any]:
+    """``feelings:`` (geogen.115.7) -> {feelings: {thinks, gaits: [{name, below, above, speed}], voice?}}; {} without."""
+    if spec is None or spec is False:
+        return {}
+    if not isinstance(spec, dict) or set(spec) - set(FEELING_KEYS):
+        raise ValueError(f"{where}: keys are {sorted(FEELING_KEYS)}, got {spec!r}")
+    thinks = {str(k): str(v) for k, v in (spec.get("thinks") or {}).items()}
+    if set(thinks.values()) - FEELING_ICONS:
+        raise ValueError(f"{where}: thinks: no such icon {sorted(set(thinks.values()) - FEELING_ICONS)} "
+                         f"(icons: {sorted(FEELING_ICONS)})")
+    gaits = []
+    for name, gait in (spec.get("gaits") or {}).items():
+        at = f"{where}: gait {name}"
+        if not isinstance(gait, dict) or set(gait) - {"below", "above", "speed"} or not (gait.get("below") or gait.get("above")):
+            raise ValueError(f"{at}: expected {{below: {{need: level}}, above: {{need: level}}, speed}}, got {gait!r}")
+        levels = {k: {str(n): float(v) for n, v in (gait.get(k) or {}).items()} for k in ("below", "above")}
+        unknown = {n for of in levels.values() for n in of} - {*needs, "mood"}
+        if unknown:
+            raise ValueError(f"{at}: {sorted(unknown)} is neither a need nor mood")
+        speed = float(gait.get("speed", 1.0))
+        if speed <= 0:
+            raise ValueError(f"{at}: speed is more than 0")
+        gaits.append({"name": str(name), **levels, "speed": speed})
+    out: dict[str, Any] = {"thinks": thinks, "gaits": gaits}
+    if spec.get("voice"):
+        voice = {} if spec["voice"] is True else spec["voice"]
+        if not isinstance(voice, dict) or set(voice) - set(VOICE_DEFAULTS):
+            raise ValueError(f"{where}: voice is true or {{pitch, pace}}, got {voice!r}")
+        out["voice"] = {k: _range(voice.get(k, v), f"{where}: voice {k}") for k, v in VOICE_DEFAULTS.items()}
+        if any(r[0] <= 0 for r in out["voice"].values()):
+            raise ValueError(f"{where}: voice pitch and pace are more than 0")
+    return {"feelings": out}
 
 
 def _planner(spec: Any, where: str) -> dict[str, Any]:
@@ -1239,6 +1289,18 @@ def _advertises(spec: Any, needs: dict | None, where: str) -> dict[str, float]:
     return out
 
 
+@lru_cache(maxsize=32)
+def _has_param(asset: Path, name: str) -> bool:
+    return name in (safe_load_path(asset).get("params") or {})
+
+
+def _with_moods(definition: dict[str, Any], body: Path, params: dict | None) -> dict | None:
+    """The body's params, with ``moods`` on for an NPC whose feelings have gaits (a body with no such param: as is)."""
+    if not (definition.get("feelings") or {}).get("gaits") or not _has_param(body, "moods"):
+        return params
+    return {"moods": 1, **(params or {})}
+
+
 def build_npc(definition: dict[str, Any], loader, assets_dir: Path, seed: int | None = None) -> SceneNode:
     """The NPC prototype: a node (meta.type npc, meta.npc) with the body asset as a child named 'body'.
 
@@ -1246,12 +1308,15 @@ def build_npc(definition: dict[str, Any], loader, assets_dir: Path, seed: int | 
     archetype; ``seed`` picks the person, and also seeds the brain).
     """
     body_spec = definition["body"]
+    params = body_spec.get("params")
     if "archetype" in body_spec:
-        from .characters import load_character
+        from .characters import body_asset, load_character
 
-        body = load_character(loader, assets_dir, body_spec["archetype"], seed or 0, body_spec.get("params"))
+        params = _with_moods(definition, body_asset(assets_dir, body_spec["archetype"]), params)
+        body = load_character(loader, assets_dir, body_spec["archetype"], seed or 0, params)
     else:
-        body = loader.load(roots.find(body_spec["asset"], assets_dir), params=body_spec.get("params"))
+        path = roots.find(body_spec["asset"], assets_dir)
+        body = loader.load(path, params=_with_moods(definition, path, params))
     body.name = "body"
     poses = body.meta.get("poses") or {"stand": parse_poses({"stand": {}})["stand"]}
     npc = copy.deepcopy(definition)

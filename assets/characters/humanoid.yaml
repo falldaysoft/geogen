@@ -56,6 +56,7 @@ params:
   seat_height:    { default: 0.45 }   # seat the sit poses plant the feet for (floor to seat)
   table_height:   { default: 0.74 }
   sill_height:    { default: 0.95 }
+  moods:          { default: 0 }      # 1: also the walks and idles of a mood (an NPC with `feelings:` asks for them)
   worktop_height: { default: 0.9 }    # worktop the work poses and clips put the hands on (kitchen counters)
 
 presets:
@@ -530,6 +531,13 @@ body:
   clips:
     walk: { generator: walk, speed: 1.2, arm_swing: "{12 + 6 * (1 - bust)}", hip_sway: "{0.012 + 0.012 * hips * bust}" }
     idle: { generator: idle }
+    # How a mood walks and stands (`moods`; an NPC's `feelings.gaits` names them: npc.py FEELING_KEYS).
+    walk_tired: { when: "{moods}", generator: walk, speed: 0.75, bob: 0.01, arm_swing: 5, lift: 0.025, heel_raise: 16,
+                  hip_sway: 0.03, head_down: 30 }
+    walk_happy: { when: "{moods}", generator: walk, speed: 1.35, bob: 0.045, knee_drop: 0.05, arm_swing: 27, lift: 0.09,
+                  hip_sway: "{0.012 + 0.012 * hips * bust}", head_down: -8 }
+    idle_tired: { when: "{moods}", generator: idle, duration: 8, breathe: 3, sway: 0.022, glance: 4, head_down: 32 }
+    idle_happy: { when: "{moods}", generator: idle, glance: 16, sway: 0.018, head_down: -6, bounce: 0.022, bounces: 8 }
     wave: { generator: wave }          # greeting (npc actions: greet)
     # Work at a worktop (npc actions cook, prep, wipe, write): the right hand's strokes over the
     # work_counter pose, the left hand resting on the top (generators/clips.gesture_clip). Hand

@@ -194,6 +194,10 @@ const COMMANDS := {
         "doc": "{enabled?: bool} the HUD's world markers for the tracked quest's open objectives: {visible, tracked,"
             + " markers: [{quest, objective, subject, kind: point | area | portal, position, screen, distance, "
             + "on_screen, clamped, behind, radius?, inside?, scene?}]}"},
+    "hud.thoughts": {"args": {"enabled": "bool"},
+        "doc": "{enabled?: bool} what people feel, over their heads (NPCs with `feelings`): {visible, enabled, "
+            + "balloons: [{npc, icon, badge, kind: goal | need | hope | chat, person, screen, radius, portrait}], "
+            + "pops: [{npc, sign: 1 | -1, icon}], talking: [npc]}; each NPC's report has its `feeling`"},
     "hud.notifications": {
         "args": {"hold": "number", "gap": "number", "limit": "integer", "muted": "bool", "clear": "bool"},
         "doc": "{hold?: s, gap?: s, limit?: n, muted?: bool, clear?: bool} the HUD's toasts: visible, showing [{seq,"
@@ -819,6 +823,11 @@ func _run(entry: Dictionary, cmd: String, args: Dictionary):
                 marks.enabled = bool(args["enabled"])
             main.hud.refresh()
             return marks.hud_report()
+        "hud.thoughts":
+            var thoughts: GeogenHudThoughts = main.hud.panel("thoughts")
+            if args.has("enabled"):
+                thoughts.enabled = bool(args["enabled"])
+            return thoughts.hud_report()
         "hud.notifications":
             var toasts: GeogenHudNotifications = main.hud.panel("notifications")
             if args.has("hold"):

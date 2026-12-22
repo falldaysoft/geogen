@@ -360,6 +360,7 @@ metres, angles degrees. `help` lists every command; the groups are:
 - `hud.gallery`: the HUD's motion gallery (see "HUD"); `open`, `select` (a motion, `next`, `previous`), `performer` (a person's name or `all`), `loop` and `play` change it first.
 - `hud.keys`: the HUD's keys panel (see "HUD"): the groups it lists; `open` opens or closes it first.
 - `hud.overlay`: the F1 debug overlay; `visible` shows or hides it first (hide it to record clean footage with Godot's `--write-movie`).
+- `hud.thoughts`: what people feel, over their heads (see "HUD"): balloons, pops and who is talking; `enabled` shows or hides them first.
 - `hud.markers`: the HUD's world markers (see "HUD"): each one's kind, world and screen position, distance and whether it is clamped to the edge.
 - `hud.notifications`: the HUD's quest toasts, on screen and waiting (see "HUD"); `hold`, `gap`, `limit`,
   `muted` and `clear` change them first.
@@ -1184,6 +1185,15 @@ The slot `screen` gives a panel the whole window instead of a corner, and
 (`hud.modal`), keys go only to its `hud_key`, nothing else reaches the game,
 and `modal_changed` has `main.gd` park the player and free the mouse (as the
 scene list does), then put both back.
+
+**Thoughts** (`scripts/hud_thoughts.gd`, panel `thoughts`, slot `screen`): over
+the head of each NPC with `feelings:`, a balloon with a picture of what it is
+after (a red edge for a need that presses, a pink one after a chat), the
+portrait of someone it wants to see, `+` and `-` pops, and a speech balloon while
+it talks. What they show is `scripts/npc_feelings.gd`'s. Balloons keep about the
+same size on screen and move off one another. On foot, those behind a wall or
+over 25 m away aren't drawn; from above all are. Control API `hud.thoughts`.
+Tests: `tests/test_feelings.py`.
 
 **Quest tracker** (`scripts/hud_quest_tracker.gd`, panel `quests`, top right):
 the tracked quest's title and its objectives, from `GeogenRules.report("player")`.

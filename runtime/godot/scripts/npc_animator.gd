@@ -21,6 +21,9 @@ var _tween: Tween = null
 ## The skeletal pose held in place of the pose's own (an action's `hold`: sit, with the forearms
 ## on the table), where the body has its clip; "" for the pose's own.
 var hold := ""
+## How its mood walks and stands (npc_feelings.gd): the clips `walk_<gait>` and `idle_<gait>` in place
+## of `walk` and `idle`, where the body has them; "" for the plain ones.
+var gait := ""
 
 
 ## Read the body's clips while it is still where the export put it (beside its AnimationPlayer).
@@ -173,7 +176,7 @@ func play_pose(pose_name: String, blend: float) -> void:
         return
     var clip := "pose_" + pose_name
     if pose_name == "stand" and player.has_animation("idle"):
-        clip = "idle"
+        clip = _in_gait("idle")
     elif hold != "" and player.has_animation("pose_" + hold):
         clip = "pose_" + hold
         blend = maxf(blend, POSE_BLEND)          # out of the pose a transition clip ends in
@@ -188,13 +191,24 @@ func locomote(speed: float, standing: bool, holding: bool) -> void:
     if player == null or not standing or holding or not transition.is_empty() \
             or not player.has_animation("walk"):
         return
-    var clip := "walk" if speed > WALK_THRESHOLD else ("idle" if player.has_animation("idle") else "pose_stand")
-    if clip == "walk":
-        player.speed_scale = speed / float(clip_speed.get("walk", 1.2))
+    var walking := speed > WALK_THRESHOLD
+    var clip := _in_gait("walk") if walking else (_in_gait("idle") if player.has_animation("idle") else "pose_stand")
+    if walking:
+        player.speed_scale = speed / float(clip_speed.get(clip, 1.2))
     else:
         player.speed_scale = 1.0
     if player.current_animation != clip:
+        # From one walk into another, in step.
+        var was := String(player.current_animation)
+        var along := player.current_animation_position / player.current_animation_length if walking and was.begins_with("walk") else -1.0
         player.play(clip, LOCOMOTION_BLEND)
+        if along >= 0.0:
+            player.seek(along * player.current_animation_length)
+
+
+func _in_gait(clip: String) -> String:
+    var own := "%s_%s" % [clip, gait]
+    return own if gait != "" and player.has_animation(own) else clip
 
 
 ## RESET: every track the clips animate, keyed at the skeleton's rest (blend shapes at 0). The importer drops

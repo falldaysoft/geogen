@@ -41,6 +41,7 @@ from ..core.mesh import Mesh
 from ..core.meshops import position_ids
 from ..core.node import SceneNode
 from ..core.skin import apply_blended, blended_matrices
+from .clips import gait_of
 
 CLEARANCE = 0.01          # m the outer wall keeps off the skin (the lining is a cloth thickness inside it)
 SEAT_EDGE = 0.02          # m before a seat's front over which the cloth on it eases off
@@ -497,7 +498,7 @@ def fit(root: SceneNode, shells: list[dict], seated: set[str], max_morphs: int =
             rows = [d, d]
             static.append(d.ravel())
         else:
-            count = clip.samples or SAMPLES.get(clip.name, DEFAULT_SAMPLES)
+            count = clip.samples or SAMPLES.get(gait_of(clip.name), DEFAULT_SAMPLES)
             times = np.linspace(0.0, clip.duration, count + 1)
             seats = seats_along(clip, times)
             rows = [delta_at(clip, float(t), seats[i]) for i, t in enumerate(times[:-1] if clip.loop else times)]

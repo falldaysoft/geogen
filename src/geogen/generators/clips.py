@@ -36,8 +36,10 @@ from ..core.transform import Transform, matrix_from_quat, quat_from_matrix, quat
 _IDENTITY = np.array([0.0, 0.0, 0.0, 1.0])
 WALK_DEFAULTS = {"speed": 1.2, "duty": 0.6, "knee_drop": 0.03, "bob": 0.026, "hip_sway": 0.02,
                  "pelvis_yaw": 6.0, "pelvis_list": 3.0, "chest_yaw": 8.0, "arm_swing": 16.0,
-                 "lift": 0.07, "heel_raise": 34.0, "stance_width": 0.0, "fps": 30}
-IDLE_DEFAULTS = {"duration": 6.0, "breathe": 1.5, "sway": 0.012, "glance": 12.0, "fps": 15}
+                 "lift": 0.07, "heel_raise": 34.0, "stance_width": 0.0, "head_down": 0.0, "fps": 30}
+IDLE_DEFAULTS = {"duration": 6.0, "breathe": 1.5, "sway": 0.012, "glance": 12.0, "head_down": 0.0,
+                 "bounce": 0.0, "bounces": 6, "fps": 15}
+STOOP = 1 / 3               # of `head_down` that the upper back bends forward by; the neck and head hang the rest
 WAVE_DEFAULTS = {"duration": 2.4, "waves": 3, "swing": 18.0, "raise": 15.0, "ease": 0.45, "fps": 20}
 TRANSITION_DEFAULTS = {"from": None, "to": None, "duration": 1.4, "approach": [0.0, 0.0, 0.5],
                        "anchor_height": None, "plant": False, "lean": 0.0, "via": None, "via_at": 0.5,
@@ -101,7 +103,8 @@ class _Legs:
 
 
 def walk_clip(skeleton: Skeleton, base: Pose, name: str = "walk", **params) -> Clip:
-    """An in-place walk cycle at ``speed`` m/s over ``base`` (the standing pose's upper body)."""
+    """An in-place walk cycle at ``speed`` m/s over ``base`` (the standing pose's upper body).
+    ``head_down``: degrees the head hangs, a third of it a stoop of the upper back (negative: chin up)."""
     p = {**WALK_DEFAULTS, **params}
     unknown = set(params) - set(WALK_DEFAULTS)
     if unknown:
@@ -122,6 +125,7 @@ def walk_clip(skeleton: Skeleton, base: Pose, name: str = "walk", **params) -> C
     frames = max(8, int(round(period * p["fps"])))
     times = np.linspace(0.0, period, frames + 1)
     arm_swing, heel_raise = np.radians(p["arm_swing"]), np.radians(p["heel_raise"])
+    stoop, hang = np.radians(p["head_down"]) * STOOP, np.radians(p["head_down"]) * (1 - STOOP) / 2
 
     poses = []
     for t in times:
@@ -137,13 +141,15 @@ def walk_clip(skeleton: Skeleton, base: Pose, name: str = "walk", **params) -> C
         pose.rotations["Hips"] = s.body_quat("Hips", _ry(yaw) @ _rz(roll))
         chest = np.radians(p["chest_yaw"]) * np.cos(w)
         pose.rotations["Chest"] = s.body_quat("Chest", _ry(-yaw * 0.6 + chest * 0.5))
-        pose.rotations["UpperChest"] = s.body_quat("UpperChest", _ry(chest * 0.5) @ _rz(-roll * 0.5))
-        pose.rotations["Neck"] = s.body_quat("Neck", _ry(-(chest - yaw * 0.6) * 0.8) @ _rz(roll * 0.3))
+        pose.rotations["UpperChest"] = s.body_quat("UpperChest", _ry(chest * 0.5) @ _rz(-roll * 0.5) @ _rx(stoop))
+        pose.rotations["Neck"] = s.body_quat("Neck", _ry(-(chest - yaw * 0.6) * 0.8) @ _rz(roll * 0.3) @ _rx(hang))
+        if hang:
+            pose.rotations["Head"] = s.body_quat("Head", _rx(hang))
         # Arms swing opposite the legs (left arm forward as the right foot strikes, phase 0.5).
         for side, sign in (("Left", 1.0), ("Right", -1.0)):
             swing = sign * arm_swing * np.cos(w)                 # < 0: forward
             down = _rz(-sign * np.radians(74))
-            pose.rotations[f"{side}UpperArm"] = s.body_quat(f"{side}UpperArm", _rx(swing) @ down)
+            pose.rotations[f"{side}UpperArm"] = s.body_quat(f"{side}UpperArm", _rx(swing - stoop) @ down)     # (hanging plumb)
             bend = np.radians(12 + 14 * max(0.0, -swing / max(arm_swing, 1e-6)))
             pose.rotations[f"{side}LowerArm"] = s.body_quat(f"{side}LowerArm", _ry(-sign * bend))
         # Legs: left heel strikes at phase 0, right at 0.5.
@@ -176,7 +182,8 @@ def walk_clip(skeleton: Skeleton, base: Pose, name: str = "walk", **params) -> C
 
 
 def idle_clip(skeleton: Skeleton, base: Pose, name: str = "idle", **params) -> Clip:
-    """A standing idle loop: breathing, a slow weight shift over planted feet, a glance each way."""
+    """A standing idle loop: breathing, a slow weight shift over planted feet, a glance each way.
+    ``head_down`` as in the walk; ``bounce``: m the knees give, ``bounces`` times a loop."""
     p = {**IDLE_DEFAULTS, **params}
     unknown = set(params) - set(IDLE_DEFAULTS)
     if unknown:
@@ -188,21 +195,24 @@ def idle_clip(skeleton: Skeleton, base: Pose, name: str = "idle", **params) -> C
     frames = max(8, int(round(duration * p["fps"])))
     times = np.linspace(0.0, duration, frames + 1)
     breaths = max(1, round(duration / 4.0))                   # whole breaths per loop
+    stoop, hang = np.radians(p["head_down"]) * STOOP, np.radians(p["head_down"]) * (1 - STOOP) / 2
     poses = []
     for t in times:
         u = t / duration
         pose = base.copy()
         shift = np.sin(2 * np.pi * u)
         pose.offsets["Hips"] = np.array([p["sway"] * k * shift, -0.004 * k * abs(shift), 0.0])
+        if p["bounce"]:
+            pose.offsets["Hips"][1] -= p["bounce"] * k * (1 - np.cos(2 * np.pi * int(p["bounces"]) * u)) / 2
         pose.rotations["Hips"] = s.body_quat("Hips", _rz(np.radians(1.5) * shift))
         breath = np.sin(2 * np.pi * breaths * u)
-        pose.rotations["UpperChest"] = s.body_quat("UpperChest", _rx(-np.radians(p["breathe"]) * breath)
+        pose.rotations["UpperChest"] = s.body_quat("UpperChest", _rx(stoop - np.radians(p["breathe"]) * breath)
                                                    @ _rz(-np.radians(1.2) * shift))
         # Glance: look left in the first half, right in the second, eased in and out.
         glance = np.radians(p["glance"]) * (np.sin(np.pi * _smooth(min(u * 2, 1.0))) if u < 0.5
                                             else -np.sin(np.pi * _smooth(u * 2 - 1.0)))
-        pose.rotations["Neck"] = s.body_quat("Neck", _ry(glance * 0.4))
-        pose.rotations["Head"] = s.body_quat("Head", _ry(glance * 0.6) @ _rz(np.radians(1.0) * shift))
+        pose.rotations["Neck"] = s.body_quat("Neck", _ry(glance * 0.4) @ _rx(hang))
+        pose.rotations["Head"] = s.body_quat("Head", _ry(glance * 0.6) @ _rz(np.radians(1.0) * shift) @ _rx(hang))
         for side in ("Left", "Right"):
             ankle = legs[side].ankle_rest.copy()
             legs[side].solve(pose, ankle, np.eye(3), 0.0)
@@ -577,6 +587,12 @@ def leap_at(leap: dict, start, end, t: float) -> np.ndarray:
     start, end = np.asarray(start, dtype=float), np.asarray(end, dtype=float)
     d = end - start
     return start + np.array([d[0] * run, d[1] * rise + lift, d[2] * run])
+
+
+def gait_of(name: str) -> str:
+    """The clip a mood's variant is one of (``walk_tired``: ``walk``), or the name itself."""
+    base = name.split("_")[0]
+    return base if base in ("walk", "idle") else name
 
 
 GENERATORS = {"walk": walk_clip, "idle": idle_clip, "wave": wave_clip, "transition": transition_clip,
