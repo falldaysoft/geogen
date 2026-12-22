@@ -70,6 +70,22 @@ place:
 | `expression` | `neutral` | neutral, happy, laughing, playful, coy, sad, angry, surprised, worried, smug, thoughtful, disgusted | the face at rest |
 | `brow_thickness` | `1.1` |  |  |
 | `brow_arch` | `0.8` |  |  |
+| `brow_angle` | `0` |  | -1 the outer ends low .. 1 high |
+| `moles` | `0` |  |  |
+| `liner` | `0` |  | make-up: a line along the lid with a wing, 0 .. 1 |
+| `eye_shadow` | `none` | none, taupe, brown, rose, gold, smoky, plum, blue, green |  |
+| `lipstick` | `none` | none, nude, pink, rose, coral, red, berry, plum |  |
+| `style` | `1` |  | how far from a real face's proportions: big eyes, small nose, soft cheeks |
+| `face_shape` | `oval` | oval, round, square, heart, diamond, long |  |
+| `eye_tilt` | `0` |  |  |
+| `eye_spacing` | `0` |  |  |
+| `eye_width` | `0` |  | narrow .. wide open |
+| `lid` | `0` |  |  |
+| `nose_width` | `0` |  |  |
+| `nose_bridge` | `0` |  |  |
+| `nose_tip` | `0` |  | down .. up |
+| `mouth_width` | `0` |  |  |
+| `face_seed` | `0` |  | where the freckles, moles and brow hairs fall (0 .. 5) |
 | `seat_height` | `0.45` |  | seat the sit poses plant the feet for (floor to seat) |
 | `table_height` | `0.74` |  |  |
 | `sill_height` | `0.95` |  |  |
@@ -78,7 +94,7 @@ place:
 
 ## Size
 
-0.515 x 1.744 x 0.395 m (x, y, z); geometry (-0.257, 0.001, -0.12) to (0.258, 1.744, 0.198) from the origin; 18570 triangles
+0.522 x 1.744 x 0.395 m (x, y, z); geometry (-0.261, 0.001, -0.121) to (0.26, 1.744, 0.198) from the origin; 19692 triangles
 
 ## Presets
 

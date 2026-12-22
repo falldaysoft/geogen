@@ -184,14 +184,19 @@ class BodyFaceTextureGenerator(TextureGenerator):
         """Cover of a polyline over both halves of the face (x is mirrored): ``width`` metres at each point."""
         points = np.asarray(points, dtype=np.float64)
         width = np.broadcast_to(np.asarray(width, dtype=np.float64), (len(points),))
-        x, y = np.abs(self._x), self._y
-        cover = np.zeros_like(x)
+        cover = np.zeros_like(self._x)
+        room = float(width.max()) / 2 + soft
+        low, high = points.min(axis=0) - room, points.max(axis=0) + room
+        x = np.abs(self._x)
+        at = np.nonzero((x > low[0]) & (x < high[0]) & (self._y > low[1]) & (self._y < high[1]) & (self._front > 0))
+        x, y, near = x[at], self._y[at], np.zeros(len(at[0]))
         for a, b, wa, wb in zip(points[:-1], points[1:], width[:-1], width[1:]):
             d = b - a
             t = np.clip(((x - a[0]) * d[0] + (y - a[1]) * d[1]) / max(float(d @ d), 1e-12), 0, 1)
             gap = np.hypot(x - a[0] - t * d[0], y - a[1] - t * d[1])
-            cover = np.maximum(cover, np.clip(((wa * (1 - t) + wb * t) / 2 - gap) / soft + 0.5, 0, 1))
-        return cover * self._front
+            near = np.maximum(near, np.clip(((wa * (1 - t) + wb * t) / 2 - gap) / soft + 0.5, 0, 1))
+        cover[at] = near * self._front[at]
+        return cover
 
     def _hair(self, root, tip, width: float, colour, amount: float) -> None:
         """One tapering hair (only the texels round it are touched)."""
@@ -264,18 +269,18 @@ class BodyFaceTextureGenerator(TextureGenerator):
     def _flesh(self, c: Chart, rng) -> None:
         x, y, front = np.abs(self._x), self._y, self._front
         n = self.width
-        blood = np.array([1.0, 0.74, 0.74]) if self._dark < 0.45 else np.array([0.97, 0.76, 0.72])
+        blood = np.array([1.0, 0.72, 0.76]) if self._dark < 0.45 else np.array([0.97, 0.76, 0.72])
         spot = lambda cx, cy, rx, ry: np.exp(-np.square((x - cx) / rx) - np.square((y - cy) / ry)) * front   # noqa: E731
         # Zones: warm cheeks, nose, chin and ears; a paler forehead; cooler round the jaw of a man.
         self._tint(spot(0.043, 0.698, 0.020, 0.015), 1 - (1 - blood) * (0.20 + 0.75 * self.blush))
-        self._tint(spot(0.0, 0.692, 0.014, 0.012), 1 - (1 - blood) * 0.30)
+        self._tint(spot(0.0, 0.692, 0.010, 0.010), 1 - (1 - blood) * 0.22)
         self._tint(spot(0.0, 0.625, 0.020, 0.012), 1 - (1 - blood) * 0.18)
         self._tint(_ramp(x, 0.066, 0.076) * _ramp(y, 0.67, 0.69), 1 - (1 - blood) * 0.25)
         self._tint(spot(0.0, 0.785, 0.045, 0.022), [1.02, 1.03, 1.03])
         jaw = _ramp(0.69 - y + 0.35 * np.clip(x - 0.03, 0, 1), 0.0, 0.03) * front
         self._tint(jaw * self.masculine * 0.8, [0.95, 0.965, 0.98])
         # Folds hold shadow (warm: light through skin), and what stands out catches a little light.
-        self._tint(c.hollow * front * (0.75 - 0.5 * np.exp(-np.square(x / 0.022) - np.square((y - 0.692) / 0.016))), [0.66, 0.46, 0.42])
+        self._tint(c.hollow * front * (0.7 - 0.68 * np.exp(-np.square(x / 0.030) ** 2 - np.square((y - 0.692) / 0.020) ** 2)), [0.66, 0.46, 0.42])
         light = spot(0.0, 0.716, 0.0045, 0.02) + spot(0.047, 0.712, 0.014, 0.006) + 0.7 * spot(0.036, 0.7475, 0.014, 0.003)
         self._lay(light, np.minimum(self._skin * 1.16 + 0.02, 1.0), 0.32)
         # Under the eyes, a little thin and cool.
@@ -304,7 +309,8 @@ class BodyFaceTextureGenerator(TextureGenerator):
         above, below = np.interp(x, LIP_X, LIP_TOP), np.interp(x, LIP_X, LIP_LOW)
         room = np.minimum(above - dy, dy + below)
         cover = _ramp(room, -0.0009, 0.0013) * self._front
-        natural = self._skin * np.array([0.93, 0.62, 0.62])
+        man = self.masculine
+        natural = self._skin * (np.array([0.93, 0.62, 0.62]) * (1 - man) + np.array([0.90, 0.71, 0.69]) * man)
         colour = natural
         if self.lip_color is not None:
             colour = natural * (1 - self.lip_strength) + _seen(self.lip_color) * (1 - 0.3 * self._dark) * self.lip_strength
@@ -316,8 +322,8 @@ class BodyFaceTextureGenerator(TextureGenerator):
         self._lay(np.exp(-np.square(x / 0.010) - np.square((dy + 0.0062) / 0.0022)) * self._front, np.minimum(colour * 1.3 + 0.06, 1), 0.38)
         crease = 0.5 + 0.5 * np.sin(self._x * 5200 + 2.0 * np.sin(self._x * 1500 + 1.0))
         self._tint(cover * crease * 0.10, [0.6, 0.5, 0.5])
-        self._tint(self._line([[0.0, MOUTH], [0.012, MOUTH - 0.0002], [0.0215, MOUTH + 0.0002], [0.0262, MOUTH + 0.0008]],
-                              [0.0011, 0.001, 0.0012, 0.0008], 0.0009) * 0.75, [0.42, 0.26, 0.26])
+        self._tint(self._line([[0.0, MOUTH], [0.012, MOUTH - 0.0002], [0.0200, MOUTH + 0.0002], [0.0238, MOUTH + 0.0006]],
+                              [0.0011, 0.001, 0.0008, 0.0], 0.0009) * 0.75, [0.42, 0.26, 0.26])
         # The dent under the lower lip.
         self._tint(np.exp(-np.square(x / 0.012) - np.square((dy + 0.0150) / 0.0026)) * self._front * 0.35, [0.78, 0.66, 0.62])
         return cover

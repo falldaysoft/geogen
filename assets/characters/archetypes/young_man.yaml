@@ -17,3 +17,18 @@ params:
   lips: { normal: [0.8, 0.1], clamp: [0.6, 1.0] }
   stubble: { choice: [0.0, 0.0, 0.3, 0.6, 0.9] }
   age: { random: [0.0, 0.25] }
+  # ... and its own shape: no two families alike.
+  face_shape: { choice: [oval, round, square, heart, diamond, long], weights: [3, 1, 3, 0.5, 2, 3] }
+  eye_tilt: { normal: [0.1, 0.4], clamp: [-0.8, 1.0] }
+  eye_spacing: { normal: [0.0, 0.4], clamp: [-0.8, 0.8] }
+  eye_width: { normal: [0.1, 0.35], clamp: [-0.5, 0.8] }
+  lid: { random: [-0.5, 0.6] }
+  nose_width: { normal: [0.0, 0.4], clamp: [-0.7, 0.9] }
+  nose_bridge: { normal: [0.0, 0.5], clamp: [-0.9, 0.9] }
+  nose_tip: { normal: [0.1, 0.45], clamp: [-0.8, 0.9] }
+  mouth_width: { normal: [0.0, 0.35], clamp: [-0.7, 0.8] }
+  brow_thickness: { normal: [1.2, 0.2], clamp: [0.5, 1.6] }
+  brow_angle: { normal: [0.0, 0.3], clamp: [-0.6, 0.6] }
+  face_seed: { choice: [0, 1, 2, 3, 4, 5] }
+  moles: { choice: [0, 0, 0, 0, 1, 2] }
+  expression: { choice: [neutral, happy, thoughtful, smug], weights: [6, 3, 1, 1] }

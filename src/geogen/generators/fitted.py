@@ -3,9 +3,9 @@
 ``generators/basebody.py`` morphs the base mesh and fits it to the skeleton; this module makes the
 drawn meshes from it:
 
-- the **face** (the head's skin, eyes, lashes, brows, teeth), its own node because it carries the
-  expression morph targets. Its paint (lips, blush, stubble, eye shadow) is vertex colour, placed
-  by which vertices the lip, cheek and brow sliders move, so it follows every shape of face;
+- the **face** (the head's skin, eyes, lashes, teeth), its own node because it carries the expression
+  morph targets. The front of it wears a painted map (``textures/face.py``: brows, lips, lids, blush,
+  stubble), laid out on the base mesh, so the paint follows every shape of face and expression;
 - the **garments**: cut out of the base mesh's stocking layer along smooth lines (hems, cuffs,
   necklines), then shaped as cloth: held off the skin, spanning hollows, hanging from what it
   rests on (``fit:`` in ``assets/clothing``). Each hem is turned in, so it has a thickness;
@@ -590,11 +590,15 @@ def _lid_edges(path: str) -> list[NDArray]:
     v, quads, upper = base.vertices, base.quads("body")[0], chart(path, 256).upper
     a, b = quads.ravel(), np.roll(quads, -1, axis=1).ravel()
     out = []
-    for sign in (1, -1):
+    for sign, side in ((1, "left"), (-1, "right")):
+        # The edge is what comes down furthest when the eye shuts.
+        shut = np.zeros_like(v)
+        base.add(shut, f"face/{side}_blink/female", 1.0)
+        stays = 1 - np.clip(shut[:, 1] / shut[:, 1].min(), 0, 1)
         line = upper * [sign, 1]
         fine = np.column_stack([np.interp(np.linspace(0, 1, 200), np.linspace(0, 1, len(line)), c) for c in line.T])
         off = cKDTree(fine).query(v[:, :2])[0] + np.where(v[:, 2] < 0.09, 1.0, 0.0)
-        cost = np.linalg.norm(v[a] - v[b], axis=1) * (1 + np.square(np.maximum(off[a], off[b]) / 0.0004))
+        cost = np.linalg.norm(v[a] - v[b], axis=1) * (1 + np.square(np.maximum(off[a], off[b]) / 0.0012) + 40 * np.square(np.maximum(stays[a], stays[b])))
         ends = [int(np.argmin(np.linalg.norm(v[:, :2] - e, axis=1) + np.where(v[:, 2] < 0.09, 1.0, 0.0))) for e in (line[0], line[-1])]
         before = dijkstra(csr_matrix((cost, (a, b)), shape=(len(v), len(v))), directed=False, indices=ends[0], return_predecessors=True)[1]
         walk = [ends[1]]
@@ -644,14 +648,14 @@ def face_mesh(base: BaseMesh, fitted: Fitted, spec: dict, materials: dict) -> Me
     # Lashes: a dark fringe standing on the edge of each upper lid, longest at the outer corner. It goes where the
     # edge goes, so a shut eye is a clean dark curve.
     skin_rows = np.unique(base.quads("body")[0])
-    long = 0.0016 + 0.0034 * float(spec.get("lashes", 0.0))
+    long = 0.0020 + 0.0045 * float(spec.get("lashes", 0.0))
     for sign, line in zip((1, -1), lid_edges(base)):
         root, share = rest[line], np.linspace(0, 1, len(line))
         reach = long * (0.35 + 0.65 * share) * np.sin(np.pi * np.clip(0.12 + 0.80 * share, 0, 1)) ** 0.5
         way = np.column_stack([sign * (-0.25 + 0.95 * share), np.full(len(line), 0.55), np.full(len(line), 0.85)])
         way /= np.linalg.norm(way, axis=1, keepdims=True)
         lift = np.array([0.0, 0.0, 0.0004])
-        p = np.vstack([root + lift - [0, 0.0003, 0], root + lift + way * reach[:, None] * 0.5, root + lift + way * reach[:, None] + [0, 1, 0] * (0.35 * reach[:, None])])
+        p = np.vstack([root + lift - [0, 0.0007, 0], root + lift + way * reach[:, None] * 0.5, root + lift + way * reach[:, None] + [0, 1, 0] * (0.35 * reach[:, None])])
         n = len(line)
         k = np.arange(n - 1)
         tri = np.vstack([np.column_stack([k + n * r, k + 1 + n * r, k + 1 + n * (r + 1)]) for r in (0, 1)]

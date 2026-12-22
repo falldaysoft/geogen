@@ -1,0 +1,66 @@
+# The same two people wearing every expression (body.looks in characters/humanoid.yaml), to compare them.
+name: people_expressions
+
+slots:
+  happy: { position: [-16.5, 0, 0], facing: south }
+  laughing: { position: [-13.5, 0, 0], facing: south }
+  playful: { position: [-10.5, 0, 0], facing: south }
+  coy: { position: [-7.5, 0, 0], facing: south }
+  sad: { position: [-4.5, 0, 0], facing: south }
+  angry: { position: [-1.5, 0, 0], facing: south }
+  surprised: { position: [1.5, 0, 0], facing: south }
+  worried: { position: [4.5, 0, 0], facing: south }
+  smug: { position: [7.5, 0, 0], facing: south }
+  thoughtful: { position: [10.5, 0, 0], facing: south }
+  disgusted: { position: [13.5, 0, 0], facing: south }
+  neutral: { position: [16.5, 0, 0], facing: south }
+
+place:
+  happy:
+    asset: characters/humanoid.yaml
+    slot: happy
+    params: { preset: [feminine], hair_style: bun, hair_color: dark_brown, skin_tone: 0.3, outfit: tank_jeans, top_color: teal, lipstick: rose, eye_shadow: taupe, face_shape: heart, expression: happy }
+  laughing:
+    asset: characters/humanoid.yaml
+    slot: laughing
+    params: { preset: [masculine, slim], hair_style: crop, hair_color: brown, skin_tone: 0.2, outfit: jeans_tee, top_color: navy, brow_thickness: 1.3, face_shape: oval, expression: laughing }
+  playful:
+    asset: characters/humanoid.yaml
+    slot: playful
+    params: { preset: [feminine], hair_style: bun, hair_color: dark_brown, skin_tone: 0.3, outfit: tank_jeans, top_color: teal, lipstick: rose, eye_shadow: taupe, face_shape: heart, expression: playful }
+  coy:
+    asset: characters/humanoid.yaml
+    slot: coy
+    params: { preset: [masculine, slim], hair_style: crop, hair_color: brown, skin_tone: 0.2, outfit: jeans_tee, top_color: navy, brow_thickness: 1.3, face_shape: oval, expression: coy }
+  sad:
+    asset: characters/humanoid.yaml
+    slot: sad
+    params: { preset: [feminine], hair_style: bun, hair_color: dark_brown, skin_tone: 0.3, outfit: tank_jeans, top_color: teal, lipstick: rose, eye_shadow: taupe, face_shape: heart, expression: sad }
+  angry:
+    asset: characters/humanoid.yaml
+    slot: angry
+    params: { preset: [masculine, slim], hair_style: crop, hair_color: brown, skin_tone: 0.2, outfit: jeans_tee, top_color: navy, brow_thickness: 1.3, face_shape: oval, expression: angry }
+  surprised:
+    asset: characters/humanoid.yaml
+    slot: surprised
+    params: { preset: [feminine], hair_style: bun, hair_color: dark_brown, skin_tone: 0.3, outfit: tank_jeans, top_color: teal, lipstick: rose, eye_shadow: taupe, face_shape: heart, expression: surprised }
+  worried:
+    asset: characters/humanoid.yaml
+    slot: worried
+    params: { preset: [masculine, slim], hair_style: crop, hair_color: brown, skin_tone: 0.2, outfit: jeans_tee, top_color: navy, brow_thickness: 1.3, face_shape: oval, expression: worried }
+  smug:
+    asset: characters/humanoid.yaml
+    slot: smug
+    params: { preset: [feminine], hair_style: bun, hair_color: dark_brown, skin_tone: 0.3, outfit: tank_jeans, top_color: teal, lipstick: rose, eye_shadow: taupe, face_shape: heart, expression: smug }
+  thoughtful:
+    asset: characters/humanoid.yaml
+    slot: thoughtful
+    params: { preset: [masculine, slim], hair_style: crop, hair_color: brown, skin_tone: 0.2, outfit: jeans_tee, top_color: navy, brow_thickness: 1.3, face_shape: oval, expression: thoughtful }
+  disgusted:
+    asset: characters/humanoid.yaml
+    slot: disgusted
+    params: { preset: [feminine], hair_style: bun, hair_color: dark_brown, skin_tone: 0.3, outfit: tank_jeans, top_color: teal, lipstick: rose, eye_shadow: taupe, face_shape: heart, expression: disgusted }
+  neutral:
+    asset: characters/humanoid.yaml
+    slot: neutral
+    params: { preset: [masculine, slim], hair_style: crop, hair_color: brown, skin_tone: 0.2, outfit: jeans_tee, top_color: navy, brow_thickness: 1.3, face_shape: oval, expression: neutral }

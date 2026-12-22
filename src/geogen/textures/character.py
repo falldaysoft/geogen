@@ -343,7 +343,7 @@ class EyeTextureGenerator(TextureGenerator):
         col = np.asarray(self.iris) / 255.0
         fibres = 0.5 + 0.5 * np.sin(a * 31 + 2.5 * np.sin(a * 9))
         lit = np.clip(0.75 - 0.55 * y / 0.09, 0.45, 1.6)          # lighter below: light through the cornea
-        iris = col[None, None] * (lit * (0.95 + 0.3 * fibres * np.clip(1.1 - r, 0, 1)))[..., None] * 1.6 + 0.03
+        iris = col[None, None] * (lit * (0.95 + 0.3 * fibres * np.clip(1.1 - r, 0, 1)))[..., None] * (1.45 - 0.6 * float(col.max())) + 0.02
         iris *= (1 - 0.6 * np.clip((r - 0.78) / 0.22, 0, 1))[..., None]
         cover = lambda edge: np.clip((edge - r) / (1.5 * px) + 0.5, 0, 1)[..., None]   # noqa: E731
         img = img * (1 - cover(1.0)) + iris * cover(1.0)

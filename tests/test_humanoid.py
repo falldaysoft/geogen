@@ -114,7 +114,7 @@ def test_humanoid_exports_as_a_skinned_glb(bodies, tmp_path):
     body_mesh = gltf["meshes"][next(n["mesh"] for n in gltf["nodes"] if n["name"] == "body")]
     assert len(body_mesh["primitives"]) == 3                  # skin, cloth, leather
     face = gltf["meshes"][next(n["mesh"] for n in gltf["nodes"] if n["name"] == "face")]
-    assert {"blink", "smile", "sad", "angry", "surprised", "talk"} == set(face["extras"]["targetNames"])
+    assert {"blink", "smile", "sad", "angry", "surprised", "talk", "laugh", "brows"} == set(face["extras"]["targetNames"])
     assert all("COLOR_0" in p["attributes"] and "JOINTS_0" in p["attributes"] for p in body_mesh["primitives"])
     assert not any(n["name"].endswith("colonly") for n in gltf["nodes"])
 
@@ -191,7 +191,7 @@ def test_the_face_is_its_own_mesh_and_can_move(bodies):
     """The head's skin, eyes and brows are a node of their own, carrying the expressions as morph targets."""
     face = bodies["feminine"].find("face")
     assert face.skin is not None and face.meta["collider"] == "none"
-    assert set(face.mesh.morphs) == {"blink", "smile", "sad", "angry", "surprised", "talk"}
+    assert set(face.mesh.morphs) == {"blink", "smile", "sad", "angry", "surprised", "talk", "laugh", "brows"}
     v = face.mesh.vertices
     eyes = float(bodies["feminine"].find("LeftEye").world_transform()[1, 3])
     low = lambda name: v[np.linalg.norm(face.mesh.morphs[name], axis=1) > 0.002][:, 1]    # noqa: E731

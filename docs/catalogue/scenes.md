@@ -41,6 +41,8 @@ Composed scenes: view one with `python -m geogen.main -s NAME`, nest one with `s
 | [motion_gallery](#motion_gallery) | The motion gallery (geogen.103.18): a row of people of different builds and ages on a stage, facing +Z toward the default camera, for the runtime's motion gallery panel (hud_motion_gallery.gd,. | showcase |
 | [motion_test](#motion_test) | Motions in the runtime (geogen.103.12): two people on rugs for motion files (assets/motions/) run by the runtime's motion rig: `motion.start` through the control API, or `--motion` at launch. | test |
 | [park](#park) | The park showcase: a railed park entered by a gate at the south end. | showcase |
+| [people_expressions](#people_expressions) | The same two people wearing every expression (body.looks in characters/humanoid.yaml), to compare them. |  |
+| [people_faces](#people_faces) | Faces to look at closely: features, make-up, ages and expressions (docs/make_people_shot.py shoots the poses; this is for the heads). |  |
 | [people_gallery](#people_gallery) | A row of humanoid variants for review: body types stacked on the gender presets (params: {preset: [feminine, curvy]}), proportions, hair styles and colours, skin tones and outfits. |  |
 | [people_poses](#people_poses) | People being themselves: a build, an outfit and an expression each, for looking at together. |  |
 | [people_sizes](#people_sizes) | One woman at every bust size, then the largest in each cut of top and dress: how clothes take the extremes. |  |
@@ -626,6 +628,26 @@ visitors who keep to the paths and use the benches and picnic tables.
 **Slots**: bandstand, bench_0, bench_1, bench_2, bench_3, bench_x0, bench_x1, bin_0, bin_1, bin_2, bin_3, gate, hub_portal, lamp_0, lamp_1, lamp_2, lamp_3, lamp_4, lamp_5, lamp_6, lamp_7, lamp_8, picnic_0, picnic_1, picnic_2, playground, pond, rosa, sign
 
 **Spawns**: from_hub
+
+## people_expressions
+
+`scene: scenes/people_expressions.yaml` · [source](../../assets/scenes/people_expressions.yaml)
+
+The same two people wearing every expression (body.looks in characters/humanoid.yaml), to compare them.
+
+**Places**: `happy: {asset: characters/humanoid.yaml}`; `laughing: {asset: characters/humanoid.yaml}`; `playful: {asset: characters/humanoid.yaml}`; `coy: {asset: characters/humanoid.yaml}`; `sad: {asset: characters/humanoid.yaml}`; `angry: {asset: characters/humanoid.yaml}`; `surprised: {asset: characters/humanoid.yaml}`; `worried: {asset: characters/humanoid.yaml}`; `smug: {asset: characters/humanoid.yaml}`; `thoughtful: {asset: characters/humanoid.yaml}`; `disgusted: {asset: characters/humanoid.yaml}`; `neutral: {asset: characters/humanoid.yaml}`
+
+**Slots**: angry, coy, disgusted, happy, laughing, neutral, playful, sad, smug, surprised, thoughtful, worried
+
+## people_faces
+
+`scene: scenes/people_faces.yaml` · [source](../../assets/scenes/people_faces.yaml)
+
+Faces to look at closely: features, make-up, ages and expressions (docs/make_people_shot.py shoots the poses; this is for the heads).
+
+**Places**: `mia: {asset: characters/humanoid.yaml}`; `zoe: {asset: characters/humanoid.yaml}`; `ivy: {asset: characters/humanoid.yaml}`; `ada: {asset: characters/humanoid.yaml}`; `ana: {asset: characters/humanoid.yaml}`; `leo: {asset: characters/humanoid.yaml}`; `sam: {asset: characters/humanoid.yaml}`; `joe: {asset: characters/humanoid.yaml}`
+
+**Slots**: ada, ana, ivy, joe, leo, mia, sam, zoe
 
 ## people_gallery
 

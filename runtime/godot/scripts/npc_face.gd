@@ -1,9 +1,9 @@
 class_name GeogenFace
 extends RefCounted
 ## An NPC's face: the expression morphs of its `face` mesh (generators/fitted.py: blink, smile, sad,
-## angry, surprised, talk). It blinks, its mouth moves while it has its voice (GeogenFeelings), and it
-## shows its mood: a smile when things go well, a frown when they don't, and a flash of either when
-## something just did. It only shows: nothing reads it, and its random numbers are its own.
+## angry, surprised, talk, laugh, brows). It blinks, its mouth and brows move while it has its voice
+## (GeogenFeelings), and it shows its mood: a smile when things go well, a frown when they don't, and a
+## flash (a laugh, or anger) when something just did. It only shows: nothing reads it, and its random numbers are its own.
 
 const BLINK_EVERY := [2.2, 5.5]   ## s between blinks
 const BLINK := 0.16               ## s one takes
@@ -11,6 +11,7 @@ const EASE := 4.0                 ## how fast an expression comes and goes (shar
 const FLASH := 1.8                ## s the face shows what just happened
 const HAPPY := 0.62               ## a mood over this smiles, more the further over
 const LOW := 0.38                 ## and under this looks down
+const LIFT := 1.7                 ## the brows' rate while talking: they mark the odd word
 const JAW := 9.0                  ## syllables' openings of the mouth, rad/s times two pi's worth
 
 var npc: GeogenNpc
@@ -49,7 +50,7 @@ func step(delta: float) -> void:
     _time += delta
     var want := _expression()
     for name in _now:
-        if name != "blink" and name != "talk":
+        if name not in ["blink", "talk", "brows"]:
             _show(name, move_toward(_now[name], float(want.get(name, 0.0)), EASE * delta))
     if _time > _blink_at + BLINK:
         _blink_at = _time + _rng.randf_range(BLINK_EVERY[0], BLINK_EVERY[1])
@@ -57,6 +58,8 @@ func step(delta: float) -> void:
     var talking := npc.feelings != null and npc.feelings.talking()
     var open := 0.25 + 0.75 * absf(sin(_time * JAW) * sin(_time * JAW * 0.37 + 1.0)) if talking else 0.0
     _show("talk", move_toward(_now.get("talk", 0.0), open, 9.0 * delta))
+    var lift := maxf(0.0, sin(_time * LIFT) + 0.6 * sin(_time * LIFT * 2.3 + 2.0) - 0.3) if talking else 0.0
+    _show("brows", move_toward(_now.get("brows", 0.0), minf(lift, 1.0), EASE * delta))
 
 
 ## What it shows, {expression: weight}.
@@ -67,7 +70,7 @@ func _expression() -> Dictionary:
     if pops != _seen:
         _seen = pops
         if not npc.feelings.pops.is_empty():
-            _flash = "smile" if int(npc.feelings.pops[-1]["sign"]) > 0 else "angry"
+            _flash = "laugh" if int(npc.feelings.pops[-1]["sign"]) > 0 else "angry"
             _flash_at = _time
     if _time - _flash_at < FLASH:
         return {_flash: 1.0}

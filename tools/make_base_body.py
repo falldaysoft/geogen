@@ -26,7 +26,7 @@ PARTS = {"body": ["body"], "eyes": ["helper-l-eye", "helper-r-eye"],
          "teeth": ["helper-upper-teeth", "helper-lower-teeth"], "tongue": ["helper-tongue"],
          "cloth": ["helper-tights"]}
 SCALE = 0.1                    # decimetres -> metres
-DRAWN = 13600                 # triangles in the body as drawn (the base has 26.8k)
+DRAWN = 12800                 # triangles in the body as drawn (the base has 26.8k)
 QUANTUM = 2e-5                 # m per step of a stored offset
 FINGERS = {2: "Index", 3: "Middle", 4: "Ring", 5: "Little"}
 
