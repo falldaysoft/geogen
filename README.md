@@ -10,9 +10,9 @@ The goal is nested, generated worlds: cities of neighbourhoods of streets, house
 |---|---|
 | ![Godot town street](docs/images/godot_town_street.png) | ![Godot hotel lobby](docs/images/godot_hotel_lobby.png) |
 
-| People, drawn from seeded archetypes | Fairgoers who buy, eat and stay together |
+| People, each with their own build, clothes and pose | Fairgoers who buy, eat and stay together |
 |---|---|
-| ![People gallery](docs/images/geogen_people.png) | ![Fairgoers in the amusement park](docs/images/godot_fairgoers.png) |
+| ![People](docs/images/godot_people.png) | ![Fairgoers in the amusement park](docs/images/godot_fairgoers.png) |
 
 More in [the gallery](docs/gallery.md).
 

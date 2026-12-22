@@ -237,8 +237,13 @@ def _waist(character: SceneNode, actor: SceneNode, rest: dict, now: dict) -> dic
         # Skin left out of the drawn body (well under the clothes) can't show.
         shown = {tuple(f) for f in drawn.mesh.faces.tolist()}
         bare &= np.array([tuple(f) in shown for f in faces.tolist()], dtype=bool)
-    if not len(bottom["clothes"]) and len(bottom["body"]):       # below the legs of a pair of shorts isn't the waist
-        bare &= at_rest[:, :, 1].min(axis=1) > float(body_rest.vertices[bottom["body"], 1].min()) + 0.03
+    if bare.any():
+        # Nor can skin with a fitted garment (cloth of its own, over the skin) in front of it.
+        worn_faces = _tris(body, body.faces[~skin[body.faces].any(axis=1)])
+        out_of = np.einsum("bk,fkd->fbd", _BARY, body.normals[faces[bare]]).reshape(-1, 3)
+        start = samples[bare].reshape(-1, 3)
+        covered = _past(start, start + 0.04 * out_of, worn_faces) > 0
+        bare[np.flatnonzero(bare)[covered.reshape(-1, len(_BARY)).all(axis=1)]] = False
     in_band = hem_tree.query(at_rest[bare].reshape(-1, 3))[0] < WAIST_BAND if bare.any() else np.zeros(0, bool)
     pts = samples[bare].reshape(-1, 3)[in_band]
     samples = samples.reshape(-1, 3)
