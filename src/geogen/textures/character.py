@@ -32,19 +32,34 @@ class SkinTextureGenerator(TextureGenerator):
 
     base_color: tuple[int, int, int] = (236, 204, 184)
     variation: float = 0.035
+    pores: float = 0.0             # relief of pores and fine lines (0: smooth, no maps)
+    sheen: float = 0.62            # roughness with ``pores`` (between them it is a little shinier)
+
+    def _grain(self) -> np.ndarray:
+        """0..1: a net of fine lines with pores where they cross."""
+        fine = np.abs(fractal_noise(self.width, self.height, octaves=2, scale=36.0, seed=self._seed_for(5, default=11)))
+        return _norm(np.minimum(fine / max(fine.max(), 1e-9) * 3.0, 1.0))
 
     def base(self) -> np.ndarray:
         noise = _norm(fractal_noise(self.width, self.height, octaves=3, scale=6.0,
                                     seed=self._seed_for(default=11))) - 0.5
         rgb = np.asarray(self.base_color, dtype=np.float64)[None, None, :] / 255.0
-        img = rgb * (1.0 + self.variation * noise[..., None] * np.array([1.0, 0.8, 0.8]))
+        img = rgb * (1.0 + self.variation * noise[..., None] * np.array([0.7, 1.0, 1.0]))      # (blood: redder where darker)
+        if self.pores:
+            img = img * (1.0 - 0.018 * self.pores * (1.0 - self._grain()))[..., None]
         return np.clip(img, 0, 1)
 
     def generate(self) -> Image.Image:
         return Image.fromarray((self.base() * 255).astype(np.uint8))
 
     def generate_normal_map(self):
-        return None
+        return self._height_to_normal(self._grain(), strength=0.17 * self.pores) if self.pores else None
+
+    def generate_roughness_map(self):
+        if not self.pores:
+            return None
+        rough = self.sheen + 0.16 * (1.0 - self._grain())
+        return Image.fromarray((np.clip(rough, 0, 1) * 255).astype(np.uint8))
 
 
 def _stroke(u, v, points, width, soft=0.01):
@@ -309,11 +324,58 @@ class FaceTextureGenerator(SkinTextureGenerator):
 
 
 @dataclass
+class EyeTextureGenerator(TextureGenerator):
+    """An eyeball, by angle from the way it looks (the centre) to straight behind (the edge)."""
+
+    iris: tuple[int, int, int] = (84, 60, 40)
+    iris_angle: float = 32.0          # degrees from the centre to the iris's edge
+    pupil: float = 0.42               # of the iris
+
+    def generate(self) -> Image.Image:
+        rows, cols = np.mgrid[0:self.height, 0:self.width]
+        x, y = (cols + 0.5) / self.width - 0.5, 0.5 - (rows + 0.5) / self.height
+        r = np.hypot(x, y) * 180.0 / self.iris_angle              # 1 at the iris's edge
+        a = np.arctan2(y, x)
+        px = 180.0 / self.iris_angle / self.width
+        white = np.array([236, 232, 226]) / 255.0
+        img = np.tile(white, (self.height, self.width, 1))
+        img *= (1 - 0.16 * np.clip((r - 1.3) / 1.0, 0, 1))[..., None] * np.array([1.0, 0.985, 0.975])
+        col = np.asarray(self.iris) / 255.0
+        fibres = 0.5 + 0.5 * np.sin(a * 31 + 2.5 * np.sin(a * 9))
+        lit = np.clip(0.75 - 0.55 * y / 0.09, 0.45, 1.6)          # lighter below: light through the cornea
+        iris = col[None, None] * (lit * (0.95 + 0.3 * fibres * np.clip(1.1 - r, 0, 1)))[..., None] * 1.25 + 0.02
+        iris *= (1 - 0.6 * np.clip((r - 0.78) / 0.22, 0, 1))[..., None]
+        cover = lambda edge: np.clip((edge - r) / (1.5 * px) + 0.5, 0, 1)[..., None]   # noqa: E731
+        img = img * (1 - cover(1.0)) + iris * cover(1.0)
+        img = img * (1 - cover(self.pupil)) + np.array([0.02, 0.015, 0.015]) * cover(self.pupil)
+        for cx, cy, size, amount in ((-0.045, 0.05, 0.022, 0.95), (0.04, -0.045, 0.012, 0.35)):
+            glint = np.clip((size - np.hypot(x - cx, y - cy)) * self.width / 1.5 + 0.5, 0, 1)[..., None] * amount
+            img = img * (1 - glint) + glint
+        return Image.fromarray((np.clip(img, 0, 1) * 255).astype(np.uint8))
+
+    def generate_normal_map(self):
+        return None
+
+
+@dataclass
 class HairTextureGenerator(TextureGenerator):
     """Strands along v (tiling): light neutral, tinted per character by vertex colour."""
 
     base_color: tuple[int, int, int] = (228, 222, 214)
     contrast: float = 0.18
+    relief: float = 0.0            # how deep the strands read, and the bands of light across them (0: flat)
+
+    def generate_normal_map(self):
+        if not self.relief:
+            return super().generate_normal_map()
+        value = np.asarray(self.generate(), dtype=np.float64).mean(axis=2) / 255.0
+        return self._height_to_normal(_norm(value), strength=3.0 * self.relief)
+
+    def generate_roughness_map(self):
+        if not self.relief:
+            return None
+        value = np.asarray(self.generate(), dtype=np.float64).mean(axis=2) / 255.0
+        return Image.fromarray(((0.72 - 0.26 * _norm(value)) * 255).astype(np.uint8))
 
     def generate(self) -> Image.Image:
         rng = np.random.default_rng(self._seed_for(default=3))

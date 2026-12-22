@@ -156,6 +156,7 @@ var _option := {}
 var _recent := {}                    # option id -> clock when last finished
 var _retry_at := {}                  # failed option id -> clock when it may be tried again
 var _forced := ""                    # option id the next decision takes (force_option)
+var face: GeogenFace = null         # its face moves: blinks, talking, how it feels (npc_face.gd; null: no morphs)
 var feelings: GeogenFeelings = null  # what shows of how it feels (`feelings:`, npc_feelings.gd; null: none)
 var life := {}                       # how far its life has got (`life:`, npc_life.gd)
 var _life_base := {}                 # the numbers its life started from
@@ -293,6 +294,7 @@ static func spawn(world_: WorldLoader, node: Node3D, data: Dictionary) -> Geogen
     npc.home_y = (xform * Vector3(0, float(h.get("y", 0.0)), 0)).y
     GeogenLife.begin(npc)
     npc.feelings = GeogenFeelings.attach(npc)
+    npc.face = GeogenFace.attach(npc)
     var spots: Dictionary = data.get("visits", {})
     for name in spots:
         var poly := PackedVector2Array()
@@ -1465,6 +1467,8 @@ func _step(delta: float) -> void:
         return
     if feelings != null:
         feelings.step(delta)
+    if face != null:
+        face.step(delta)
     if animator != null:
         animator.advance(delta)
         animator.locomote(Vector2(velocity.x, velocity.z).length(), _pose == "stand", _playing)
@@ -4384,6 +4388,7 @@ func report() -> Dictionary:
         "replans": int(stats.get("replans", 0)), "ran_out": int(stats.get("ran_out", 0)), "mood": snappedf(mood(), 0.01),
         # What shows of it (`feelings:`, GeogenFeelings.report): the thought over its head, gait, pops, voice.
         "feeling": feelings.report() if feelings != null else {},
+        "face": face.report() if face != null else {},
         # The physics prop in its hands (stable ID, "" for none), and how many it has picked up and put down.
         "wants": int(stats.get("wants", 0)),
         # Its wants in detail (GeogenWants.report: seen, left, doing, handled), where a step's `look:` has the

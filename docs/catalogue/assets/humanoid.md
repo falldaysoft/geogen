@@ -28,9 +28,12 @@ place:
 | `shoulder_width` | `0.34` |  | between the shoulder joints |
 | `hip_width` | `0.18` |  | between the hip joints |
 | `leg_ratio` | `0.53` |  | hip joint height / height (long legs ~0.55, short ~0.5) |
+| `gender` | `0.5` |  | 0 female .. 1 male: the body and face the other params vary |
+| `muscle` | `0.5` |  | 0 soft .. 1 muscular |
+| `asian` | `0.15` |  | share of East Asian features (African ones follow skin_tone) |
 | `hips` | `1` |  | hip/pelvis flesh width factor |
 | `waist` | `0.9` |  | waist width factor |
-| `bust` | `0.5` |  | 0 .. 1 |
+| `bust` | `0.5` |  | 0 small, 1 average, 2 full, 2.5 the most (women) |
 | `glutes` | `0.5` |  | 0 .. 1 |
 | `limb` | `1` |  | arm/leg thickness factor |
 | `limb_scale` | `1` |  | body-type multiplier on limb (presets stack without overriding it) |
@@ -51,8 +54,10 @@ place:
 | `hair_style` | `crop` | none, buzz, crop, pixie, bob, long, ponytail, bun, afro |  |
 | `hair_color` | `brown` | black, dark_brown, brown, auburn, blonde, light_blonde, red, grey, white |  |
 | `eye_color` | `brown` | brown, dark_brown, hazel, green, blue, grey |  |
-| `outfit` | `casual` | none, casual, jeans_tee, smart, dress, skirt_sweater, shorts_tee, casual_f |  |
+| `outfit` | `casual` | none, casual, jeans_tee, smart, dress, skirt_sweater, shorts_tee, casual_f, sundress, skirt_tank, tank_jeans, v_neck_jeans, v_neck_skirt, crop_jeans, crop_shorts, crop_skirt, cami_shorts, cami_jeans, slip_dress, strapless_dress, evening_gown |  |
 | `top_color` | `navy` | white, cream, black, charcoal, grey, navy, denim, light_denim, red, burgundy, coral, pink, mustard, olive, green, teal, lavender, brown, tan, sky |  |
+| `top_fabric` | `none` | none, print_stripes, print_stripes_tonal, print_floral, print_floral_light, print_plaid, print_plaid_green, print_gingham, print_dots, print_leopard, satin, rib_knit, knit, suiting, denim | a print or another cloth than the garment's own |
+| `bottom_fabric` | `none` | none, print_stripes, print_stripes_tonal, print_floral, print_floral_light, print_plaid, print_plaid_green, print_gingham, print_dots, print_leopard, satin, rib_knit, knit, suiting, denim |  |
 | `bottom_color` | `denim` | white, cream, black, charcoal, grey, navy, denim, light_denim, red, burgundy, coral, pink, mustard, olive, green, teal, lavender, brown, tan, sky |  |
 | `shoe_color` | `white` | white, cream, black, charcoal, grey, navy, denim, light_denim, red, burgundy, coral, pink, mustard, olive, green, teal, lavender, brown, tan, sky |  |
 | `lashes` | `0.3` |  | face paint: 0 .. 1 |
@@ -62,6 +67,7 @@ place:
 | `age` | `0.15` |  | face paint: 0 young .. 1 old (smile lines, crow's feet, forehead) |
 | `stubble` | `0` |  |  |
 | `smile` | `0.4` |  |  |
+| `expression` | `neutral` | neutral, happy, laughing, playful, coy, sad, angry, surprised, worried, smug, thoughtful, disgusted | the face at rest |
 | `brow_thickness` | `1.1` |  |  |
 | `brow_arch` | `0.8` |  |  |
 | `seat_height` | `0.45` |  | seat the sit poses plant the feet for (floor to seat) |
@@ -72,14 +78,14 @@ place:
 
 ## Size
 
-0.533 x 1.741 x 0.39 m (x, y, z); geometry (-0.267, -0.009, -0.114) to (0.267, 1.741, 0.195) from the origin; 6956 triangles
+0.515 x 1.744 x 0.395 m (x, y, z); geometry (-0.257, 0.001, -0.12) to (0.258, 1.744, 0.198) from the origin; 18570 triangles
 
 ## Presets
 
-- feminine: height=1.66, build=0.42, shoulder_width=0.3, hip_width=0.19, hips=1.12, waist=0.8, bust=1, glutes=0.9, limb=1, jaw_width=0.86, nose=0.85, chin=0.85, brow=0.3, cheeks=1.1, lips=1.15, neck_length=0.12, hand_size=0.92, foot_length=0.23, hair_style=long, outfit=casual_f, top_color=coral, bottom_color=navy, shoe_color=black, lashes=0.5, lip_strength=0.7, blush=0.35, brow_thickness=0.8, brow_arch=1.2
-- masculine: height=1.79, build=0.55, shoulder_width=0.38, hip_width=0.17, hips=0.94, waist=0.84, bust=0, glutes=0.3, limb=1.1, jaw_width=1.12, nose=1.15, chin=1.25, brow=1.4, cheeks=0.9, lips=0.8, neck_length=0.13, hand_size=1.05, foot_length=0.26, hair_style=crop, hair_color=dark_brown, outfit=jeans_tee, top_color=grey, bottom_color=denim, shoe_color=white, lashes=0, lip_strength=0.12, blush=0, brow_thickness=1.45, brow_arch=0.4
-- slim: build=0.1, limb_scale=0.92
-- athletic: build=0.35, limb_scale=1.08, glutes=0.65
+- feminine: gender=0, height=1.67, build=0.2, shoulder_width=0.29, leg_ratio=0.545, hip_width=0.19, hips=1.08, waist=0.72, bust=0.9, glutes=0.9, limb=0.95, jaw_width=0.86, nose=0.85, chin=0.85, brow=0.3, cheeks=1.1, lips=1.15, neck_length=0.12, hand_size=0.9, foot_length=0.222, hair_style=long, outfit=casual_f, top_color=coral, bottom_color=navy, shoe_color=black, lashes=0.7, lip_strength=0.7, blush=0.35, brow_thickness=0.7, brow_arch=1.2
+- masculine: gender=1, height=1.79, build=0.55, shoulder_width=0.38, hip_width=0.17, hips=0.94, waist=0.84, bust=0, glutes=0.3, limb=1.1, jaw_width=1.12, nose=1.15, chin=1.25, brow=1.4, cheeks=0.9, lips=0.8, neck_length=0.13, hand_size=1.05, foot_length=0.26, hair_style=crop, hair_color=dark_brown, outfit=jeans_tee, top_color=grey, bottom_color=denim, shoe_color=white, lashes=0, lip_strength=0.12, blush=0, brow_thickness=1.45, brow_arch=0.4
+- slim: build=0.1, muscle=0.4, limb_scale=0.92
+- athletic: build=0.35, muscle=0.8, limb_scale=1.08, glutes=0.65
 - curvy: build=0.6, hips=1.28, waist=0.8, glutes=1
 - heavy: build=1.3, limb_scale=1.12, belly=0.85, neck_length=0.105
 - hourglass: build=0.5, bust=1.7, hips=1.42, waist=0.66, glutes=1.4

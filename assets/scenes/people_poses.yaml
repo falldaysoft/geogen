@@ -1,0 +1,103 @@
+# People being themselves: a build, an outfit and an expression each, for looking at together. Their
+# poses are motions, started in the runtime (motion.start: stand_easy with hand_on_hip, wave, ...).
+name: people_poses
+
+slots:
+  mia: { position: [-49.5, 0, 0], facing: south }
+  zoe: { position: [-40.5, 0, 0], facing: south }
+  ana: { position: [-31.5, 0, 0], facing: south }
+  leo: { position: [-22.5, 0, 0], facing: south }
+  ivy: { position: [-13.5, 0, 0], facing: south }
+  ada: { position: [-4.5, 0, 0], facing: south }
+  sam: { position: [4.5, 0, 0], facing: south }
+  eve: { position: [13.5, 0, 0], facing: south }
+  noa: { position: [22.5, 0, 0], facing: south }
+  rui: { position: [31.5, 0, 0], facing: south }
+  joe: { position: [40.5, 0, 0], facing: south }
+  kim: { position: [49.5, 0, 0], facing: south }
+  mia_rug: { position: [-49.5, -0.012, 0] }
+  zoe_rug: { position: [-40.5, -0.012, 0] }
+  ana_rug: { position: [-31.5, -0.012, 0] }
+  leo_rug: { position: [-22.5, -0.012, 0] }
+  ivy_rug: { position: [-13.5, -0.012, 0] }
+  ada_rug: { position: [-4.5, -0.012, 0] }
+  sam_rug: { position: [4.5, -0.012, 0] }
+  eve_rug: { position: [13.5, -0.012, 0] }
+  noa_rug: { position: [22.5, -0.012, 0] }
+  rui_rug: { position: [31.5, -0.012, 0] }
+  joe_rug: { position: [40.5, -0.012, 0] }
+  kim_rug: { position: [49.5, -0.012, 0] }
+
+place:
+  mia_rug: { asset: rug.yaml, slot: mia_rug, params: { width: 1.9, depth: 1.5 } }
+  zoe_rug: { asset: rug.yaml, slot: zoe_rug, params: { width: 1.9, depth: 1.5 } }
+  ana_rug: { asset: rug.yaml, slot: ana_rug, params: { width: 1.9, depth: 1.5 } }
+  leo_rug: { asset: rug.yaml, slot: leo_rug, params: { width: 1.9, depth: 1.5 } }
+  ivy_rug: { asset: rug.yaml, slot: ivy_rug, params: { width: 1.9, depth: 1.5 } }
+  ada_rug: { asset: rug.yaml, slot: ada_rug, params: { width: 1.9, depth: 1.5 } }
+  sam_rug: { asset: rug.yaml, slot: sam_rug, params: { width: 1.9, depth: 1.5 } }
+  eve_rug: { asset: rug.yaml, slot: eve_rug, params: { width: 1.9, depth: 1.5 } }
+  noa_rug: { asset: rug.yaml, slot: noa_rug, params: { width: 1.9, depth: 1.5 } }
+  rui_rug: { asset: rug.yaml, slot: rui_rug, params: { width: 1.9, depth: 1.5 } }
+  joe_rug: { asset: rug.yaml, slot: joe_rug, params: { width: 1.9, depth: 1.5 } }
+  kim_rug: { asset: rug.yaml, slot: kim_rug, params: { width: 1.9, depth: 1.5 } }
+  mia:
+    asset: characters/humanoid.yaml
+    slot: mia
+    params: { preset: [feminine], hair_style: long, hair_color: dark_brown, skin_tone: 0.15, outfit: crop_skirt, top_color: coral,
+              bottom_color: denim, shoe_color: white, expression: happy, bust: 1.3, bottom_fabric: print_plaid }
+  zoe:
+    asset: characters/humanoid.yaml
+    slot: zoe
+    params: { preset: [feminine, slim], hair_style: ponytail, hair_color: blonde, skin_tone: 0.08, outfit: cami_jeans, top_color: white,
+              bottom_color: denim, shoe_color: white, expression: coy, eye_color: blue, bust: 0.5 }
+  ana:
+    asset: characters/humanoid.yaml
+    slot: ana
+    params: { preset: [feminine], hair_style: bob, hair_color: black, skin_tone: 0.35, outfit: strapless_dress, top_color: red,
+              bottom_color: navy, shoe_color: black, expression: playful, bust: 1.0, top_fabric: print_floral }
+  leo:
+    asset: characters/humanoid.yaml
+    slot: leo
+    params: { preset: [masculine, slim], hair_style: crop, hair_color: brown, skin_tone: 0.2, outfit: jeans_tee, top_color: navy,
+              bottom_color: light_denim, shoe_color: white, expression: smug, stubble: 0.4, top_fabric: print_stripes_tonal }
+  ivy:
+    asset: characters/humanoid.yaml
+    slot: ivy
+    params: { preset: [feminine, slim], hair_style: bun, hair_color: auburn, skin_tone: 0.05, outfit: slip_dress, top_color: mustard,
+              bottom_color: charcoal, shoe_color: brown, expression: thoughtful, eye_color: green, freckles: 0.5, bust: 0.3 }
+  ada:
+    asset: characters/humanoid.yaml
+    slot: ada
+    params: { preset: [feminine, athletic], hair_style: afro, hair_color: black, skin_tone: 0.85, outfit: crop_shorts, top_color: teal,
+              bottom_color: denim, shoe_color: white, expression: laughing, bust: 0.8, top_fabric: rib_knit }
+  sam:
+    asset: characters/humanoid.yaml
+    slot: sam
+    params: { preset: [masculine], hair_style: afro, hair_color: black, skin_tone: 0.9, outfit: smart, top_color: mustard,
+              bottom_color: charcoal, shoe_color: brown, expression: laughing, top_fabric: knit }
+  eve:
+    asset: characters/humanoid.yaml
+    slot: eve
+    params: { preset: [feminine], hair_style: long, hair_color: red, skin_tone: 0.1, outfit: v_neck_jeans, top_color: lavender,
+              bottom_color: black, shoe_color: black, expression: surprised, eye_color: green, bust: 1.9, top_fabric: print_floral_light }
+  noa:
+    asset: characters/humanoid.yaml
+    slot: noa
+    params: { preset: [feminine, petite], hair_style: pixie, hair_color: light_blonde, skin_tone: 0.12, outfit: cami_shorts, top_color: white,
+              bottom_color: white, shoe_color: white, expression: happy, eye_color: blue, bust: 0.6, top_fabric: print_stripes }
+  rui:
+    asset: characters/humanoid.yaml
+    slot: rui
+    params: { preset: [feminine, slim], hair_style: long, hair_color: black, skin_tone: 0.3, outfit: evening_gown, top_color: sky,
+              bottom_color: navy, shoe_color: white, expression: sad, bust: 1.1 }
+  joe:
+    asset: characters/humanoid.yaml
+    slot: joe
+    params: { preset: [masculine, stocky], hair_style: buzz, hair_color: grey, skin_tone: 0.3, outfit: casual, top_color: olive,
+              bottom_color: tan, shoe_color: brown, expression: angry, age: 0.8, stubble: 0.6, belly: 0.5, top_fabric: print_plaid_green }
+  kim:
+    asset: characters/humanoid.yaml
+    slot: kim
+    params: { preset: [feminine], hair_style: ponytail, hair_color: dark_brown, skin_tone: 0.55, outfit: crop_jeans, top_color: green,
+              bottom_color: light_denim, shoe_color: white, expression: happy, bust: 1.5, top_fabric: print_gingham }

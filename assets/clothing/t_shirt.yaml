@@ -10,3 +10,4 @@ cover:
   leg: [[LeftUpperLeg, -1.0], { level: torso }]   # the thigh tubes' tops, down to the hem line
   torso: [[Hips, 0.35], [Neck, 0.18]]
   arm: [[LeftShoulder, 0.0], [LeftUpperArm, 0.42]]
+fit: { stiff: 0.5, hang: 0.5, sleeve: 0.35, loose: 0.001, hem: -0.03, neckline: { width: 0.094, drop: 0.060, back: 0.008 } }

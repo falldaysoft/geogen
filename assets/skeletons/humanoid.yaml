@@ -29,7 +29,7 @@ derived:
   neck_y: "{head_y - neck_length}"
   hips_y: "{height * leg_ratio}"
   spine_len: "{neck_y - hips_y}"
-  shoulder_y: "{neck_y - 0.05}"
+  shoulder_y: "{neck_y - 0.065}"
   shoulder_x: "{shoulder_width / 2}"
   upper_arm: "{height * arm_ratio * 0.54}"
   forearm: "{height * arm_ratio * 0.46}"

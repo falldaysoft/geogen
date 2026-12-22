@@ -1,0 +1,24 @@
+# The left hand on the hip, elbow out. An idle: held for `duration`.
+kind: motion
+name: hand_on_hip
+category: idle
+summary: The left hand on the hip, elbow out.
+params:
+  duration: { default: 3 }
+holds:
+  claim: [left_hand]
+initial: on
+beats:
+  on:
+    ik:
+      LeftHand: { target: ["{hip_width * 0.5 + 0.12}", "{height * 0.585}", "{height * 0.012}"], pole: [1, 0, -0.4], grip: flat,
+                  fingers: [-0.1, -0.5, 1], palm: [-1, 0, 0] }
+    over: 0.8
+    after: duration
+    interrupt: yield
+    exit: down
+    then: down
+  down:
+    over: 0.7
+    interrupt: drop
+    then: done

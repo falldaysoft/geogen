@@ -1,0 +1,13 @@
+# Lashes, brows and teeth on a face: plain, coloured by vertex colours.
+name: face_plain
+texture:
+  type: skin
+  params:
+    base_color: [255, 255, 255]
+    variation: 0.0
+    seed: 5
+size: [16, 16]
+tile_size: 1.0
+pbr:
+  roughness: 1.0
+  metallic: 0.0

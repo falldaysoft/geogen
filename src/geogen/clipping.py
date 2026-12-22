@@ -10,8 +10,8 @@ and reports, in millimetres:
 - ``hands``: hand and forearm vertices inside the rest of the body (thighs, hips, belly, the
   other upper arm; not their own, which a bent elbow folds into) or inside the loose shell
   (a palm through the skirt).
-- ``feet_skin``: skin (not shoe) vertices on the heels of a body wearing shoes: behind and below
-  the ankle joint (an open instep, as in flats, is fine).
+- ``feet_skin``: drawn skin standing out of the shoe on the heels of a body wearing shoes: behind and
+  below the ankle joint (an open instep, as in flats, is fine).
 - ``seat``: with ``seat=(node, spot)`` from ``layout.affordance_qa``: body and shell vertices
   inside the seat's meshes, posed on it the way the runtime does (``pose_actor``).
 
@@ -145,6 +145,22 @@ def _slot_vertices(mesh, name: str) -> np.ndarray:
     return used_in & ~used_out
 
 
+def _past(start: np.ndarray, end: np.ndarray, tris: np.ndarray) -> np.ndarray:
+    """How far each segment start -> end goes on after it first crosses one of ``tris`` (0: it crosses none)."""
+    way = end - start
+    e1, e2 = tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0]
+    h = np.cross(way[:, None], e2[None])
+    det = np.einsum("td,std->st", e1, h)
+    det = np.where(np.abs(det) < 1e-15, np.inf, det)
+    s = start[:, None] - tris[None, :, 0]
+    u = np.einsum("std,std->st", s, h) / det
+    q = np.cross(s, e1[None])
+    v = np.einsum("sd,std->st", way, q) / det
+    t = np.einsum("td,std->st", e2, q) / det
+    hit = np.where((u >= 0) & (v >= 0) & (u + v <= 1) & (t > 0) & (t < 1), t, 1.0).min(axis=1)
+    return (1.0 - hit) * np.linalg.norm(way, axis=1)
+
+
 def _metric(depths: np.ndarray) -> dict[str, float]:
     bad = depths[depths > TOLERANCE]
     return {"count": int(len(bad)), "max_mm": round(float(bad.max() * 1000), 1) if len(bad) else 0.0}
@@ -216,6 +232,13 @@ def _waist(character: SceneNode, actor: SceneNode, rest: dict, now: dict) -> dic
     for g in character.meta["humanoid"]["garments"]:
         skin[g["body"]] = False
     bare = skin[faces].all(axis=1)
+    drawn = character.find("body")
+    if drawn is not None and drawn.mesh is not None and len(drawn.mesh.faces) < len(body.faces):
+        # Skin left out of the drawn body (well under the clothes) can't show.
+        shown = {tuple(f) for f in drawn.mesh.faces.tolist()}
+        bare &= np.array([tuple(f) in shown for f in faces.tolist()], dtype=bool)
+    if not len(bottom["clothes"]) and len(bottom["body"]):       # below the legs of a pair of shorts isn't the waist
+        bare &= at_rest[:, :, 1].min(axis=1) > float(body_rest.vertices[bottom["body"], 1].min()) + 0.03
     in_band = hem_tree.query(at_rest[bare].reshape(-1, 3))[0] < WAIST_BAND if bare.any() else np.zeros(0, bool)
     pts = samples[bare].reshape(-1, 3)[in_band]
     samples = samples.reshape(-1, 3)
@@ -249,6 +272,8 @@ def _waist(character: SceneNode, actor: SceneNode, rest: dict, now: dict) -> dic
     level = np.array([abs(body_rest.vertices[v][1] - entry[1][1]) for v, entry in was.items()])
     torn = np.array([max(shape[v][0] - entry[0], 0.0) for v, entry in was.items()])
     off = level + torn
+    if len(bottom["clothes"]) and "clothes" in now:          # tucked in, the edge isn't seen where the skirt covers it
+        off[winding(body.vertices[np.fromiter(was, dtype=np.int64)], _solid(now["clothes"])) > 0.5] = 0.0
     bad = off[off > HEM_SPIKE]
     out["hem"] = {"count": int(len(bad)), "max_mm": round(float(off.max() * 1000), 1) if len(off) else 0.0,
                   "ends": int(ends)}
@@ -300,6 +325,9 @@ def measure_actor(actor: SceneNode, rest: dict[str, Any], character: SceneNode |
     if "clothes" in now:
         covered = winding(rest["body"].vertices, _solid(rest["clothes"])) > 0.5
         covered &= ~_bone_mask(actor, body, ARM_BONES)       # a hand resting in a skirt's folds isn't under it
+        shown = np.zeros(len(covered), bool)                 # (what is left out of the drawn body can't show)
+        shown[np.unique(body.faces)] = True
+        covered &= shown
         pts = body.vertices[covered]
         solid, opening = _solid(now["clothes"], caps=True)
         outside = winding(pts, solid) < 0.5
@@ -334,15 +362,25 @@ def measure_actor(actor: SceneNode, rest: dict[str, Any], character: SceneNode |
     # Bare feet inside shoes (only when the outfit has shoes: leather on the body).
     if body.materials and any(m is not None and m.name == "leather" for m in body.materials):
         skin_feet = _slot_vertices(body, "skin") & _bone_mask(actor, body, FOOT_BONES)
-        heel = np.zeros(len(body.vertices), bool)
+        leather, drawn = _slot_vertices(body, "leather"), np.zeros(len(body.vertices), bool)
+        drawn[np.unique(now["body"].faces)] = True           # (skin inside the shoe is left out of the drawn body)
+        out_by = [np.zeros(1)]
         for side in ("Left", "Right"):
             ankle = next(n for n in actor.iter_nodes() if n.name == f"{side}Foot")
             m = ankle.world_transform()
             local = transform_points(np.linalg.inv(m), body.vertices)
             # Foot bones point +Y toward the toes: behind the ankle is -Y, below it is (bone) -Z.
-            below = body.vertices[:, 1] < m[1, 3] - 0.02         # under the ankle (not the ankle itself)
-            heel |= (local[:, 1] < 0.0) & (np.linalg.norm(local, axis=1) < 0.2) & below
-        out["feet_skin"] = {"count": int((skin_feet & heel).sum()), "max_mm": 0.0}
+            near = (np.linalg.norm(local, axis=1) < 0.2) & (np.abs(local[:, 0]) < 0.07)     # (not the other foot)
+            skin = local[near & skin_feet & drawn & (local[:, 1] < 0.0) & (local[:, 2] < -0.02)]
+            shoe = local[body.faces[(near & leather)[body.faces].all(axis=1)]]
+            if not len(skin) or not len(shoe):
+                continue
+            # Skin stands out of the shoe if the way to it from the middle of the heel, at its height, goes
+            # through the leather. (Above the shoe's edge it doesn't: bare by its cut, a flat's low back.)
+            middle = np.column_stack([np.zeros((len(skin), 2)), skin[:, 2]])
+            middle[:, 1] = -0.012
+            out_by.append(_past(middle, skin, shoe))
+        out["feet_skin"] = _metric(np.concatenate(out_by))
     # Top over bottom round the waist.
     out.update(_waist(character, actor, rest, now))
     return out

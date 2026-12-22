@@ -17,9 +17,12 @@ params:
   shoulder_width: { default: 0.34 }   # between the shoulder joints
   hip_width:      { default: 0.18 }   # between the hip joints
   leg_ratio:      { default: 0.53 }   # hip joint height / height (long legs ~0.55, short ~0.5)
+  gender:         { default: 0.5 }    # 0 female .. 1 male: the body and face the other params vary
+  muscle:         { default: 0.5 }    # 0 soft .. 1 muscular
+  asian:          { default: 0.15 }   # share of East Asian features (African ones follow skin_tone)
   hips:           { default: 1.0 }    # hip/pelvis flesh width factor
   waist:          { default: 0.9 }    # waist width factor
-  bust:           { default: 0.5 }    # 0 .. 1
+  bust:           { default: 0.5 }    # 0 small, 1 average, 2 full, 2.5 the most (women)
   glutes:         { default: 0.5 }    # 0 .. 1
   limb:           { default: 1.0 }    # arm/leg thickness factor
   limb_scale:     { default: 1.0 }    # body-type multiplier on limb (presets stack without overriding it)
@@ -40,8 +43,11 @@ params:
   hair_style:     { default: crop, choices: [none, buzz, crop, pixie, bob, long, ponytail, bun, afro] }
   hair_color:     { default: brown, choices: [black, dark_brown, brown, auburn, blonde, light_blonde, red, grey, white] }
   eye_color:      { default: brown, choices: [brown, dark_brown, hazel, green, blue, grey] }
-  outfit:         { default: casual, choices: [none, casual, jeans_tee, smart, dress, skirt_sweater, shorts_tee, casual_f] }
+  outfit:         { default: casual, choices: [none, casual, jeans_tee, smart, dress, skirt_sweater, shorts_tee, casual_f, sundress, skirt_tank, tank_jeans,
+                    v_neck_jeans, v_neck_skirt, crop_jeans, crop_shorts, crop_skirt, cami_shorts, cami_jeans, slip_dress, strapless_dress, evening_gown] }
   top_color:      { default: navy, choices: [white, cream, black, charcoal, grey, navy, denim, light_denim, red, burgundy, coral, pink, mustard, olive, green, teal, lavender, brown, tan, sky] }
+  top_fabric:     { default: none, choices: [none, print_stripes, print_stripes_tonal, print_floral, print_floral_light, print_plaid, print_plaid_green, print_gingham, print_dots, print_leopard, satin, rib_knit, knit, suiting, denim] }   # a print or another cloth than the garment's own
+  bottom_fabric:  { default: none, choices: [none, print_stripes, print_stripes_tonal, print_floral, print_floral_light, print_plaid, print_plaid_green, print_gingham, print_dots, print_leopard, satin, rib_knit, knit, suiting, denim] }
   bottom_color:   { default: denim, choices: [white, cream, black, charcoal, grey, navy, denim, light_denim, red, burgundy, coral, pink, mustard, olive, green, teal, lavender, brown, tan, sky] }
   shoe_color:     { default: white, choices: [white, cream, black, charcoal, grey, navy, denim, light_denim, red, burgundy, coral, pink, mustard, olive, green, teal, lavender, brown, tan, sky] }
   lashes:         { default: 0.3 }    # face paint: 0 .. 1
@@ -51,6 +57,7 @@ params:
   age:            { default: 0.15 }   # face paint: 0 young .. 1 old (smile lines, crow's feet, forehead)
   stubble:        { default: 0.0 }
   smile:          { default: 0.4 }
+  expression:     { default: neutral, choices: [neutral, happy, laughing, playful, coy, sad, angry, surprised, worried, smug, thoughtful, disgusted] }   # the face at rest
   brow_thickness: { default: 1.1 }
   brow_arch:      { default: 0.8 }
   seat_height:    { default: 0.45 }   # seat the sit poses plant the feet for (floor to seat)
@@ -61,15 +68,17 @@ params:
 
 presets:
   feminine:
-    height: 1.66
-    build: 0.42
-    shoulder_width: 0.30
+    gender: 0.0
+    height: 1.67
+    build: 0.2
+    shoulder_width: 0.29
+    leg_ratio: 0.545
     hip_width: 0.19
-    hips: 1.12
-    waist: 0.80
-    bust: 1.0
+    hips: 1.08
+    waist: 0.72
+    bust: 0.9
     glutes: 0.9
-    limb: 1.0
+    limb: 0.95
     jaw_width: 0.86
     nose: 0.85
     chin: 0.85
@@ -77,19 +86,20 @@ presets:
     cheeks: 1.1
     lips: 1.15
     neck_length: 0.12
-    hand_size: 0.92
-    foot_length: 0.23
+    hand_size: 0.9
+    foot_length: 0.222
     hair_style: long
     outfit: casual_f
     top_color: coral
     bottom_color: navy
     shoe_color: black
-    lashes: 0.5
+    lashes: 0.7
     lip_strength: 0.7
     blush: 0.35
-    brow_thickness: 0.8
+    brow_thickness: 0.7
     brow_arch: 1.2
   masculine:
+    gender: 1.0
     height: 1.79
     build: 0.55
     shoulder_width: 0.38
@@ -125,9 +135,11 @@ presets:
   # presets' limb/waist/hips shape alone (except curvy, which is about the hips).
   slim:
     build: 0.1
+    muscle: 0.4
     limb_scale: 0.92
   athletic:
     build: 0.35
+    muscle: 0.8
     limb_scale: 1.08
     glutes: 0.65
   curvy:
@@ -179,12 +191,13 @@ derived:
   hs: "{head_size * k * 6.5 / head_units}"             # the sculpted head is drawn for 6.5 heads
   hk: "{hand_size * k}"
   jaw: "{jaw_width}"
-  hips_rx: "{(hip_width / 2 + 0.072 * tf) * hips}"
-  waist_rx: "{0.15 * tf * waist * (1 + 0.25 * belly)}"
+  hips_rx: "{0.78 * (hip_width / 2 + 0.072 * tf) * hips}"   # skirts: narrower than the body, which pushes them out (hug_body)
+  waist_rx: "{0.12 * tf * waist * (1 + 0.25 * belly)}"
   chest_rx: "{(0.075 + shoulder_width * 0.24) * bf}"
   shoulder_r: "{0.052 * lf}"
   # Skeleton positions the poses aim at (see skeletons/humanoid.yaml).
-  hip_j: "{hip_width / 2}"
+  hip_fit: "{0.96 + 0.2 * gender}"      # hip joints of the base body against hip_width
+  hip_j: "{hip_fit * hip_width / 2}"
   hips_h: "{height * leg_ratio}"
   ankle_h: "{height * 0.045}"
   thigh: "{height * leg_ratio * (1 - 0.285 / 0.53) - 0.03}"
@@ -195,12 +208,87 @@ derived:
   eyes_y: "{height - 0.5 * hu}"
   hairline: "{eyes_y + 0.085 * hs}"
 
+  african: "{min(1, max(0, 1.7 * skin_tone - 0.55))}"
+  # The build and shape params as sliders of the base body: 0 where the gender's own shape is.
+  weight_s: "{min(1, 0.16 + 0.52 * build)}"
+  hips_s: "{2 * (hips - 1.12 + 0.18 * gender)}"
+  waist_s: "{3 * (waist - 0.8 - 0.04 * gender)}"
+  limb_s: "{limb * limb_scale / (1 + 0.1 * gender)}"
+
 body:
+  # One modelled body, morphed by sliders and fitted to the skeleton (generators/basebody.py).
+  base:
+    mesh: characters/base/person.npz
+    gender: "{gender}"
+    age: "{age}"
+    muscle: "{muscle}"
+    weight: "{weight_s}"
+    ancestry: { african: "{african}", asian: "{asian}", caucasian: "{max(0.05, 1 - african)}" }
+    proportions: 0.6
+    head: "{1.12 * head_size}"
+    girth: { arm: "{limb_s}", leg: "{limb_s}" }
+    sliders:                          # -1 .. 1; the constants are the house style (big eyes, soft features)
+      hips: "{hips_s}"
+      waist: "{waist_s}"
+      cup: "{(min(bust, 2.5) - 1) * (1 - gender)}"
+      glutes: "{glutes - 0.9 + 0.6 * gender}"
+      belly: "{0.8 * belly}"
+      paunch: "{0.25 * belly}"
+      chin_width: "{1.6 * (jaw_width - 0.86 - 0.26 * gender) + 0.1 * gender}"
+      chin_prominent: "{chin - 0.85 - 0.4 * gender}"
+      nose_volume: "{1.2 * (nose - 0.85 - 0.3 * gender) - 0.25}"
+      nose_length: "{0.8 * (nose - 0.85 - 0.3 * gender) - 0.1}"
+      brow_ridge: "{0.6 * (brow - 0.3 - 1.1 * gender)}"
+      cheek_bones: "{1.5 * (cheeks - 1.1 + 0.2 * gender) + 0.15}"
+      cheek_volume: "{cheeks - 1.1 + 0.2 * gender + 0.1}"
+      lip_upper: "{1.6 * (lips - 1.15 + 0.35 * gender) + 0.25}"
+      lip_lower: "{1.6 * (lips - 1.15 + 0.35 * gender) + 0.3}"
+      ear_size: "{ears - 1 - 0.1}"
+      eye_size: "{0.95 - 0.25 * gender}"
+      eye_open: "{0.35 - 0.1 * gender}"
+      head_oval: "{0.4 * (1 - gender)}"              # a finer jaw and a small nose for women
+      head_invertedtriangular: "{0.35 * (1 - gender)}"
+      nose_width: "{-0.35 * (1 - gender)}"
+      nose_tip: "{0.25 * (1 - gender)}"
+      neck_width: "{-0.4 * (1 - gender)}"
+      shoulder_muscle: "{-0.3 * (1 - gender)}"
+    # What a face can do: morph targets, each a mix of the base's expressions.
+    expressions:
+      blink: { left_blink: 1, right_blink: 1 }
+      smile: { smile: 0.9, left_squint: 0.25, right_squint: 0.25, left_brow_up: 0.15, right_brow_up: 0.15 }
+      sad: { mouth_down: 0.8, left_brow_inner_up: 0.9, right_brow_inner_up: 0.9 }
+      angry: { left_brow_down: 1, right_brow_down: 1, press: 0.5, left_squint: 0.3, right_squint: 0.3 }
+      surprised: { left_brow_up: 0.9, right_brow_up: 0.9, left_wide: 0.8, right_wide: 0.8, mouth_open: 0.35 }
+      talk: { mouth_open: 0.55, lips_part: 0.3 }
+  resting: { smile: "{0.15 + 0.45 * smile}", lips_part: -0.35 }     # the face at rest
+  look: "{expression}"
+  looks:                              # and what `expression` adds to it
+    neutral: {}
+    happy: { smile: 0.75, left_squint: 0.3, right_squint: 0.3, left_brow_up: 0.3, right_brow_up: 0.3 }
+    laughing: { smile: 0.7, grin: 0.4, mouth_open: 0.5, lips_part: 0.5, left_squint: 0.7, right_squint: 0.7, left_brow_up: 0.5, right_brow_up: 0.5 }
+    playful: { smile: 0.6, left_blink: 1.0, left_squint: 0.5, right_brow_up: 0.7 }
+    coy: { smile: 0.35, purse: 0.2, left_brow_up: 0.6, right_brow_up: 0.2, left_squint: 0.35, right_squint: 0.35 }
+    sad: { mouth_down: 0.9, left_brow_inner_up: 1.0, right_brow_inner_up: 1.0, left_squint: 0.2, right_squint: 0.2 }
+    angry: { left_brow_down: 1.0, right_brow_down: 1.0, press: 0.6, mouth_down: 0.4, left_squint: 0.35, right_squint: 0.35, sneer: 0.3 }
+    surprised: { left_brow_up: 1.0, right_brow_up: 1.0, left_wide: 0.9, right_wide: 0.9, mouth_open: 0.5, lips_part: 0.4 }
+    worried: { left_brow_inner_up: 0.9, right_brow_inner_up: 0.9, left_wide: 0.3, right_wide: 0.3, press: 0.4, mouth_down: 0.3 }
+    smug: { smile: 0.35, press: 0.3, left_brow_up: 0.9, right_brow_down: 0.5, left_squint: 0.4, right_squint: 0.5 }
+    thoughtful: { purse: 0.35, left_brow_up: 0.7, right_brow_down: 0.35, left_squint: 0.15, right_squint: 0.3 }
+    disgusted: { sneer: 0.9, left_brow_down: 0.6, right_brow_down: 0.6, left_squint: 0.5, right_squint: 0.5, mouth_down: 0.5 }
+  paint:
+    eye_color: "{eye_color}"
+    freckles: "{freckles}"
+    lashes: "{lashes}"
+    lip_strength: "{lip_strength}"
+    blush: "{blush}"
+    stubble: "{stubble}"
+    brow_thickness: "{brow_thickness}"
+    brow_arch: "{brow_arch}"
   skeleton: skeletons/humanoid.yaml
   skeleton_params:
     height: "{height}"
-    shoulder_width: "{shoulder_width}"
-    hip_width: "{hip_width}"
+    shoulder_width: "{0.94 * shoulder_width}"
+    hip_width: "{hip_fit * hip_width}"
     leg_ratio: "{leg_ratio}"
     neck_length: "{neck_length}"
     head_units: "{head_units}"
@@ -208,210 +296,164 @@ body:
     foot_length: "{foot_length}"
   material: skin
   skin_tone: "{skin_tone}"
-  # The painted face: a decal over the front of the head (box = x0, y0, x1, y1 in the rest pose).
-  face:
-    box: ["{-0.085 * hs}", "{height - hu - 0.015}", "{0.085 * hs}", "{height - 0.16 * hu}"]
-    eye_color: "{eye_color}"
-    lashes: "{lashes}"
-    lip_strength: "{lip_strength}"
-    blush: "{blush}"
-    freckles: "{freckles}"
-    age: "{age}"
-    stubble: "{stubble}"
-    smile: "{smile}"
-    brow_thickness: "{brow_thickness}"
-    brow_arch: "{brow_arch}"
-    brow_color: "{hair_color}"
-  # The sculpted head (generators/head.py), unioned onto the torso's neck; eyes and mouth
-  # follow the painted face's box.
-  hands:                              # sculpted (generators/hand.py), joined on at the wrist
-    size: "{hk}"
-    wrist: ["{0.020 * lf}", "{0.028 * lf}"]
-  head:
-    size: "{hs}"
-    neck_radius: "{0.049 * k - 0.001}"
-    jaw: "{jaw}"
-    nose: "{nose}"
-    chin: "{chin}"
-    brow: "{brow}"
-    cheeks: "{cheeks}"
-    lips: "{lips}"
-    ears: "{ears}"
   hair: "{hair_style}"
   hair_color: "{hair_color}"
-  # Outfits: garments from assets/clothing (tight ones edit the body's rings, loose ones are shells).
+  # Outfits: garments from assets/clothing (tight ones are cut from the body's surface, loose ones are shells).
   outfit: "{outfit}"
   outfits:
-    none: []
+    none:
+      - { garment: underwear, color: white }
     casual:
-      - { garment: long_sleeve_top, color: "{top_color}" }
-      - { garment: trousers, color: "{bottom_color}" }
+      - { garment: long_sleeve_top, color: "{top_color}", fabric: "{top_fabric}" }
+      - { garment: trousers, color: "{bottom_color}", fabric: "{bottom_fabric}" }
       - { garment: sneakers, color: "{shoe_color}" }
     jeans_tee:
-      - { garment: t_shirt, color: "{top_color}" }
+      - { garment: t_shirt, color: "{top_color}", fabric: "{top_fabric}" }
       - { garment: jeans, color: "{bottom_color}" }
       - { garment: sneakers, color: "{shoe_color}" }
     smart:
-      - { garment: long_sleeve_top, color: "{top_color}" }
-      - { garment: trousers, color: "{bottom_color}" }
+      - { garment: long_sleeve_top, color: "{top_color}", fabric: "{top_fabric}" }
+      - { garment: trousers, color: "{bottom_color}", fabric: "{bottom_fabric}" }
       - { garment: boots, color: "{shoe_color}" }
     shorts_tee:
-      - { garment: t_shirt, color: "{top_color}" }
-      - { garment: shorts, color: "{bottom_color}" }
+      - { garment: t_shirt, color: "{top_color}", fabric: "{top_fabric}" }
+      - { garment: shorts, color: "{bottom_color}", fabric: "{bottom_fabric}" }
       - { garment: sneakers, color: "{shoe_color}" }
     casual_f:
-      - { garment: t_shirt, color: "{top_color}" }
-      - { garment: skirt, color: "{bottom_color}" }
+      - { garment: t_shirt, color: "{top_color}", fabric: "{top_fabric}" }
+      - { garment: skirt, color: "{bottom_color}", fabric: "{bottom_fabric}" }
       - { garment: flats, color: "{shoe_color}" }
     skirt_sweater:
-      - { garment: sweater, color: "{top_color}" }
-      - { garment: skirt, color: "{bottom_color}" }
+      - { garment: sweater, color: "{top_color}", fabric: "{top_fabric}" }
+      - { garment: skirt, color: "{bottom_color}", fabric: "{bottom_fabric}" }
       - { garment: boots, color: "{shoe_color}" }
     dress:
-      - { garment: dress, color: "{top_color}" }
+      - { garment: dress, color: "{top_color}", fabric: "{top_fabric}" }
       - { garment: flats, color: "{shoe_color}" }
-  crease_angle: 80
-  max_triangles: 2400                 # the trunk and limbs; the sculpted head (~1.2k) has its own tolerance
-  chains:
-    torso:
-      bones: [Hips, Spine, Chest, UpperChest, Neck]
-      end: Head
-      sides: 16
-      spacing: 0.2
-      blend: 0.04
-      joint_rings: false
-      cap_rings: 2
-      rings:
-        - [Hips, -0.65, "{0.062 * tf}", "{0.052 * tf}", { power: 2.2 }]
-        - [Hips, -0.4, "{hips_rx}", "{0.086 * tf + 0.016 * glutes}", { offset: [0, "{-0.014 * glutes}"], power: 2.2 }]
-        - [Hips, 0.2, "{hips_rx * 0.94}", "{0.088 * tf + 0.008 * glutes}", { offset: [0, "{-0.006 * glutes}"], power: 2.3 }]
-        - [Spine, 0.0, "{(hips_rx + waist_rx) / 2}", "{(0.082 + 0.03 * belly) * tf}", { offset: [0, "{0.018 * belly * tf}"], power: 2.3 }]
-        - [Spine, 0.6, "{waist_rx}", "{(0.078 + 0.036 * belly) * tf}", { offset: [0, "{0.024 * belly * tf}"], power: 2.3 }]
-        - [Chest, 0.45, "{chest_rx}", "{0.086 * tf + 0.03 * bust}", { offset: [0, "{0.016 * bust}"], power: 2.4 }]
-        - [UpperChest, 0.35, "{chest_rx * 1.02}", "{0.082 * tf}", { power: 2.6 }]
-        - [UpperChest, 0.78, "{chest_rx * 0.8}", "{0.07 * tf}", { power: 2.3 }]
-        - [Neck, 0.0, "{0.112 * tf}", "{0.062 * tf}", { offset: [0, -0.008], power: 2.4 }]
-        - [Neck, 0.12, "{0.056 * k}", "{0.05 * k}", { offset: [0, -0.006] }]
-        - [Neck, 0.28, "{0.049 * k}", "{0.049 * k}", { offset: [0, -0.002] }]
-        # The neck ends inside the sculpted head (body.head), which carries on from here.
-        - [Neck, 0.7, "{0.04 * k}", "{0.04 * k}", { offset: [0, -0.008] }]
-
-    arm:
-      # The arm ends at the wrist: the sculpted hands (body.hands) carry on from there.
-      bones: [LeftShoulder, LeftUpperArm, LeftLowerArm]
-      end: LeftHand
-      mirror: true
-      sides: 10
-      spacing: 0.12
-      blend: 0.05
-      joint_rings: [LeftUpperArm, LeftLowerArm]
-      cap_rings: 2
-      rings:
-        - [LeftShoulder, 0.42, "{0.042 * tf}", "{0.046 * tf}", { offset: [-0.02, 0] }]
-        - [LeftUpperArm, -0.05, "{shoulder_r * 1.0}", "{shoulder_r * 1.02}", { offset: [-0.014, 0] }]
-        - [LeftUpperArm, 0.15, "{0.05 * lf}", "{0.052 * lf}"]
-        - [LeftUpperArm, 0.55, "{0.040 * lf}", "{0.043 * lf}"]
-        - [LeftLowerArm, 0.0, "{0.033 * lf}", "{0.035 * lf}"]
-        - [LeftLowerArm, 0.3, "{0.037 * lf}", "{0.042 * lf}"]
-        - [LeftLowerArm, 0.95, "{0.020 * lf}", "{0.028 * lf}"]
-
-    leg:
-      bones: [LeftUpperLeg, LeftLowerLeg]
-      root: Hips                              # above the hip joint the tube is pelvis: it stays put when the thigh swings
-      end: LeftFoot
-      mirror: true
-      sides: 12
-      spacing: 0.15
-      blend: 0.06
-      joint_rings: [LeftLowerLeg]
-      cap_rings: 1
-      rings:
-        - [LeftUpperLeg, -0.2, "{0.074 * tf}", "{0.078 * tf}"]
-        - [LeftUpperLeg, 0.06, "{0.082 * lf * hips}", "{0.080 * lf}", { offset: ["{0.012 * hips}", 0] }]
-        - [LeftUpperLeg, 0.55, "{0.063 * lf}", "{0.067 * lf}"]
-        - [LeftLowerLeg, 0.0, "{0.045 * lf}", "{0.049 * lf}"]
-        - [LeftLowerLeg, 0.3, "{0.054 * lf}", "{0.06 * lf}", { offset: [0, "{-0.014 * lf}"] }]
-        - [LeftLowerLeg, 0.85, "{0.034 * lf}", "{0.037 * lf}"]
-        - [LeftLowerLeg, 1.0, "{0.033 * lf}", "{0.036 * lf}"]
-
-    foot:
-      bones: [LeftFoot, LeftToes]
-      end: { bone: LeftToes, along: "{foot_length * 0.26}" }
-      front: [0, 1, 0]
-      mirror: true
-      sides: 10
-      spacing: 0.1
-      blend: 0.035
-      joint_rings: false
-      cap_rings: 2
-      rings:
-        - [LeftFoot, -0.2, "{0.032 * k}", "{0.036 * k}", { offset: [0, "{-0.038 * k}"], power: 2.4 }]
-        - [LeftFoot, 0.0, "{0.034 * k}", "{0.050 * k}", { offset: [0, "{-0.025 * k}"], power: 2.4 }]
-        - [LeftFoot, 0.55, "{0.040 * k}", "{0.036 * k}", { offset: [0.003, "{-0.039 * k}"], power: 2.6 }]
-        - [LeftToes, 0.0, "{0.044 * k}", "{0.026 * k}", { offset: [0.004, "{-0.050 * k}"], power: 2.8 }]
-        - [LeftToes, 0.6, "{0.039 * k}", "{0.019 * k}", { offset: [0.002, "{-0.056 * k}"], power: 2.6 }]
-
-  # Hair styles, sculpted round the head (generators/hair.py): head frame, metres at head size 1
-  # (x across, y up from the eye line, z forward; the crown is ~0.13 up, the nape ~-0.08).
-  # cover: the hairline's height at the front, temple, above the ear and the nape, and the
-  # thickness [crown, sides, back]; shapes are smooth-unioned on, cuts carved out.
+    sundress:
+      - { garment: sundress, color: "{top_color}", fabric: "{top_fabric}" }
+      - { garment: flats, color: "{shoe_color}" }
+    skirt_tank:
+      - { garment: tank_top, color: "{top_color}", fabric: "{top_fabric}" }
+      - { garment: mini_skirt, color: "{bottom_color}", fabric: "{bottom_fabric}" }
+      - { garment: sneakers, color: "{shoe_color}" }
+    tank_jeans:
+      - { garment: tank_top, color: "{top_color}", fabric: "{top_fabric}" }
+      - { garment: jeans, color: "{bottom_color}" }
+      - { garment: flats, color: "{shoe_color}" }
+    v_neck_jeans:
+      - { garment: v_neck, color: "{top_color}", fabric: "{top_fabric}" }
+      - { garment: jeans, color: "{bottom_color}" }
+      - { garment: flats, color: "{shoe_color}" }
+    v_neck_skirt:
+      - { garment: v_neck, color: "{top_color}", fabric: "{top_fabric}" }
+      - { garment: mini_skirt, color: "{bottom_color}", fabric: "{bottom_fabric}" }
+      - { garment: flats, color: "{shoe_color}" }
+    crop_jeans:
+      - { garment: crop_top, color: "{top_color}", fabric: "{top_fabric}" }
+      - { garment: jeans, color: "{bottom_color}" }
+      - { garment: sneakers, color: "{shoe_color}" }
+    crop_shorts:
+      - { garment: crop_top, color: "{top_color}", fabric: "{top_fabric}" }
+      - { garment: denim_shorts, color: "{bottom_color}" }
+      - { garment: sneakers, color: "{shoe_color}" }
+    crop_skirt:
+      - { garment: crop_top, color: "{top_color}", fabric: "{top_fabric}" }
+      - { garment: mini_skirt, color: "{bottom_color}", fabric: "{bottom_fabric}" }
+      - { garment: boots, color: "{shoe_color}" }
+    cami_shorts:
+      - { garment: camisole, color: "{top_color}", fabric: "{top_fabric}" }
+      - { garment: denim_shorts, color: "{bottom_color}" }
+      - { garment: flats, color: "{shoe_color}" }
+    cami_jeans:
+      - { garment: camisole, color: "{top_color}", fabric: "{top_fabric}" }
+      - { garment: jeans, color: "{bottom_color}" }
+      - { garment: flats, color: "{shoe_color}" }
+    slip_dress:
+      - { garment: slip_dress, color: "{top_color}", fabric: "{top_fabric}" }
+      - { garment: flats, color: "{shoe_color}" }
+    strapless_dress:
+      - { garment: strapless_dress, color: "{top_color}", fabric: "{top_fabric}" }
+      - { garment: flats, color: "{shoe_color}" }
+    evening_gown:
+      - { garment: evening_gown, color: "{top_color}", fabric: "{top_fabric}" }
+      - { garment: flats, color: "{shoe_color}" }
   hair_styles:
     buzz:
       sculpt:
         cover: { front: 0.082, temple: 0.06, ear: 0.03, back: -0.06, thickness: [0.004, 0.003, 0.003], taper: 0.012 }
-    crop:
+    crop:                                   # short back and sides, longer on top, combed over
       sculpt:
-        cover: { front: 0.085, temple: 0.064, ear: 0.026, back: -0.065, thickness: [0.022, 0.009, 0.012] }
-        shapes:
-          - { ellipsoid: [0.012, 0.106, 0.06, 0.062, 0.026, 0.042] }       # a little lift at the front
-        blend: 0.03
-        ridges: [34, 0.0015]
+        cover: { front: 0.078, temple: 0.056, ear: 0.022, back: -0.068, thickness: [0.012, 0.006, 0.008] }
+      locks:
+        - { count: 20, around: [-180, 180], part: [0.012, 0.035, -0.06], to: { front: 0.082, temple: 0.066, ear: 0.045, back: 0.0 },
+            sweep: 14, width: [0.01, 0.016, 0.006], thick: [0.006, 0.01, 0.003], lift: [0.012, 0.014, 0.005], jitter: 0.6 }
+        - { count: 9, around: [-62, 62], part: [0.02, 0.03, -0.02], to: 0.086, sweep: 20, width: [0.01, 0.017, 0.006],
+            thick: [0.006, 0.013, 0.004], lift: [0.016, 0.026, 0.01], jitter: 0.7 }
     pixie:                                  # short, full on top, a fringe swept across the brow
       sculpt:
-        cover: { front: 0.07, temple: 0.045, ear: 0.016, back: -0.075, thickness: [0.026, 0.012, 0.016] }
-        shapes:
-          - { ellipsoid: [-0.018, 0.068, 0.088, 0.07, 0.024, 0.022] }
-        blend: 0.025
-        ridges: [30, 0.0018]
-    bob:
-      sculpt: &bob
-        cover: { front: 0.07, temple: 0.035, ear: -0.12, back: -0.13, thickness: [0.026, 0.02, 0.022] }
-        shapes:
-          - { ellipsoid: [0.0, -0.035, -0.012, 0.112, 0.102, 0.12] }      # the volume falling to the jaw
-          - { ellipsoid: [0.0, 0.07, 0.088, 0.074, 0.022, 0.024] }        # the fringe
-        blend: 0.03
-        cuts:
-          - { ellipsoid: [0.0, -0.04, 0.125, 0.075, 0.115, 0.085] }       # the face
-          - { ellipsoid: [0.0, -0.33, 0.0, 0.3, 0.19, 0.3] }              # the hem, level with the jaw
-        ridges: [22, 0.0014]
-    long:
+        cover: { front: 0.07, temple: 0.045, ear: 0.01, back: -0.08, thickness: [0.014, 0.008, 0.01] }
+      locks:
+        - { count: 24, around: [-180, 180], part: [0.025, 0.045, -0.06], to: { front: 0.06, temple: 0.02, ear: -0.015, back: -0.08 },
+            sweep: 10, width: [0.01, 0.018, 0.004], thick: [0.006, 0.01, 0.002], lift: [0.014, 0.018, 0.005], jitter: 0.7 }
+        - { count: 7, around: [-55, 20], part: [0.035, 0.06, 0.03], to: 0.045, sweep: -38, width: [0.009, 0.017, 0.004],
+            thick: [0.006, 0.01, 0.002], lift: [0.016, 0.022, 0.01], jitter: 0.5 }
+    bob:                                    # to the jaw, parted at the side, ends turned in
       sculpt:
-        <<: *bob
-        shapes:
-          - { ellipsoid: [0.0, -0.035, -0.012, 0.112, 0.102, 0.12] }
-          - { ellipsoid: [0.0, 0.07, 0.088, 0.074, 0.022, 0.024] }
-          - { ellipsoid: [0.0, -0.2, -0.1, 0.1, 0.21, 0.035] }            # the fall down the back
-        cuts:
-          - { ellipsoid: [0.0, -0.04, 0.125, 0.075, 0.115, 0.085] }
+        cover: { front: 0.075, temple: 0.045, ear: 0.0, back: -0.085, thickness: [0.014, 0.01, 0.012] }
+      locks:
+        - { count: 25, around: [38, 322], part: [0.028, 0.055, -0.06], to: { front: -0.1, temple: -0.115, ear: -0.125, back: -0.125 },
+            width: [0.01, 0.021, 0.009], thick: [0.006, 0.012, 0.005], lift: [0.014, 0.024, 0.014], flick: -0.012, jitter: 0.35, steps: 11 }
+        - { count: 7, around: [-48, 12], part: [0.032, 0.065, 0.03], to: 0.03, sweep: -36, width: [0.009, 0.018, 0.005],
+            thick: [0.006, 0.01, 0.003], lift: [0.018, 0.024, 0.014], jitter: 0.4 }
+        - { count: 5, around: [18, 62], part: [0.03, 0.07, 0.03], to: 0.02, sweep: 26, width: [0.009, 0.018, 0.005],
+            thick: [0.006, 0.011, 0.003], lift: [0.018, 0.025, 0.014], jitter: 0.3 }
+    long:                                   # loose waves past the shoulders
+      sculpt:
+        cover: { front: 0.078, temple: 0.048, ear: 0.0, back: -0.085, thickness: [0.014, 0.01, 0.012] }
         weights: back                       # what falls below the neck goes with the back
-    ponytail:
+      locks:
+        - { count: 26, around: [40, 320], part: [0.024, 0.055, -0.06], to: { front: -0.2, temple: -0.24, ear: -0.28, back: -0.32 },
+            width: [0.01, 0.024, 0.006], thick: [0.006, 0.014, 0.004], lift: [0.014, 0.024, 0.018], wave: [0.15, 0.012], jitter: 0.5, steps: 12 }
+        - { count: 9, around: [90, 270], part: [0.02, 0.0, -0.06], to: -0.22, span: [0.2, 1.0], width: [0.01, 0.022, 0.005],
+            thick: [0.006, 0.013, 0.004], lift: [0.02, 0.034, 0.03], wave: [0.13, 0.012], jitter: 0.6, steps: 9 }
+        - { count: 6, around: [-38, 30], part: [0.028, 0.075, 0.05], to: 0.035, sweep: -40, width: [0.009, 0.018, 0.005],
+            thick: [0.006, 0.011, 0.003], lift: [0.018, 0.026, 0.016], jitter: 0.3 }
+        - { count: 5, around: [18, 62], part: [0.03, 0.07, 0.03], to: 0.02, sweep: 26, width: [0.009, 0.018, 0.005],
+            thick: [0.006, 0.011, 0.003], lift: [0.018, 0.025, 0.014], jitter: 0.3 }
+    ponytail:                               # high, full on top, strands loose at the temples
       sculpt:
-        cover: { front: 0.075, temple: 0.045, ear: 0.016, back: -0.075, thickness: [0.012, 0.007, 0.01] }
+        cover: { front: 0.07, temple: 0.036, ear: 0.004, back: -0.075, thickness: [0.017, 0.009, 0.012] }
         shapes:
-          - { ellipsoid: [0.0, 0.03, -0.112, 0.024, 0.024, 0.022] }       # gathered at the back
-          - { capsule: [0.0, 0.025, -0.13, 0.0, -0.16, -0.122, 0.024, 0.01] }   # the tail (swings with the head)
-        blend: 0.015
-        ridges: [34, 0.0012]
-    bun:
+          - { ellipsoid: [0.0, 0.088, -0.112, 0.022, 0.022, 0.022] }      # gathered high at the back
+        blend: 0.012
+      locks:
+        - { count: 34, around: [-176, 176], to: { front: 0.078, temple: 0.046, ear: 0.046, back: -0.05 }, gather: [0.0, 0.09, -0.105],
+            width: [0.006, 0.015, 0.006], thick: [0.003, 0.009, 0.005], lift: [-0.005, 0.016, 0.014], jitter: 0.35 }
+        - { count: 11, around: [-180, 180], root: [0.0, 0.1, -0.135, 0.042], to: -0.2, width: [0.012, 0.024, 0.005],
+            thick: [0.008, 0.014, 0.003], lift: 0.024, wave: [0.22, 0.012], jitter: 0.5, steps: 12 }
+        - { count: 2, around: [-78, -58], part: [0.0, 0.06, 0.03], to: -0.06, span: [0.35, 1.0], width: [0.004, 0.008, 0.002],
+            thick: [0.003, 0.005, 0.002], lift: [0.012, 0.012, 0.012], wave: [0.12, 0.006], jitter: 0.4 }
+        - { count: 2, around: [58, 78], part: [0.0, 0.06, 0.03], to: -0.06, span: [0.35, 1.0], width: [0.004, 0.008, 0.002],
+            thick: [0.003, 0.005, 0.002], lift: [0.012, 0.012, 0.012], wave: [0.12, 0.006], jitter: 0.4 }
+    bun:                                    # a top knot, a soft fringe swept aside
       sculpt:
-        cover: { front: 0.075, temple: 0.045, ear: 0.016, back: -0.075, thickness: [0.012, 0.007, 0.01] }
+        cover: { front: 0.07, temple: 0.036, ear: 0.004, back: -0.075, thickness: [0.016, 0.009, 0.012] }
         shapes:
-          - { ellipsoid: [0.0, 0.088, -0.098, 0.042, 0.036, 0.036] }
-        blend: 0.015
-        ridges: [34, 0.0012]
+          - { ellipsoid: [0.0, 0.158, -0.06, 0.046, 0.04, 0.046] }
+        blend: 0.01
+        ridges: [9, 0.004]
+      locks:
+        - { count: 34, around: [-176, 176], to: { front: 0.078, temple: 0.046, ear: 0.046, back: -0.05 }, gather: [0.0, 0.135, -0.055],
+            width: [0.006, 0.015, 0.006], thick: [0.003, 0.009, 0.005], lift: [-0.005, 0.015, 0.012], jitter: 0.35 }
+        - { count: 6, around: [-50, 15], part: [0.03, 0.065, 0.04], to: 0.04, sweep: -36, width: [0.008, 0.016, 0.004],
+            thick: [0.005, 0.009, 0.002], lift: [0.018, 0.022, 0.012], jitter: 0.4 }
+        - { count: 2, around: [60, 78], part: [0.0, 0.06, 0.03], to: -0.05, span: [0.35, 1.0], width: [0.004, 0.008, 0.002],
+            thick: [0.003, 0.005, 0.002], lift: [0.012, 0.012, 0.012], wave: [0.12, 0.006], jitter: 0.4 }
     afro:                                   # a rounded halo of volume
       sculpt:
-        cover: { front: 0.072, temple: 0.042, ear: 0.0, back: -0.08, thickness: [0.062, 0.05, 0.058], taper: 0.03 }
+        cover: { front: 0.07, temple: 0.036, ear: -0.012, back: -0.08, thickness: [0.05, 0.042, 0.046], taper: 0.05 }
+        clumps: [0.024, 0.012]
 
   # Skeletal poses (body-frame degrees, see core.skeleton.Pose); each is also a `pose_<name>` clip.
   poses:
@@ -445,8 +487,10 @@ body:
           RightLittleIntermediate: [0, 0, 10]
           LeftLittleDistal: [0, 0, -6]
           RightLittleDistal: [0, 0, 6]
-        LeftUpperArm: [0, 0, -82]
-        RightUpperArm: [0, 0, 82]
+        LeftShoulder: [0, 0, -7]                 # shoulders drop with the arms
+        RightShoulder: [0, 0, 7]
+        LeftUpperArm: [0, 0, -76]
+        RightUpperArm: [0, 0, 76]
         LeftLowerArm: [0, -12, 0]
         RightLowerArm: [0, 12, 0]
     sit:
@@ -529,13 +573,13 @@ body:
   pose: stand
   # Procedural clips over the stand pose (generators/clips.py); walk matches the NPC speed.
   clips:
-    walk: { generator: walk, speed: 1.2, arm_swing: "{12 + 6 * (1 - bust)}", hip_sway: "{0.012 + 0.012 * hips * bust}" }
+    walk: { generator: walk, speed: 1.2, arm_swing: "{12 + 6 * (1 - min(bust, 2))}", hip_sway: "{0.012 + 0.012 * hips * min(bust, 2)}" }
     idle: { generator: idle }
     # How a mood walks and stands (`moods`; an NPC's `feelings.gaits` names them: npc.py FEELING_KEYS).
     walk_tired: { when: "{moods}", generator: walk, speed: 0.75, bob: 0.01, arm_swing: 5, lift: 0.025, heel_raise: 16,
                   hip_sway: 0.03, head_down: 30 }
     walk_happy: { when: "{moods}", generator: walk, speed: 1.35, bob: 0.045, knee_drop: 0.05, arm_swing: 27, lift: 0.09,
-                  hip_sway: "{0.012 + 0.012 * hips * bust}", head_down: -8 }
+                  hip_sway: "{0.012 + 0.012 * hips * min(bust, 2)}", head_down: -8 }
     idle_tired: { when: "{moods}", generator: idle, duration: 8, breathe: 3, sway: 0.022, glance: 4, head_down: 32 }
     idle_happy: { when: "{moods}", generator: idle, glance: 16, sway: 0.018, head_down: -6, bounce: 0.022, bounces: 8 }
     wave: { generator: wave }          # greeting (npc actions: greet)

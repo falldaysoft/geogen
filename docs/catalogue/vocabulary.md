@@ -209,22 +209,32 @@ A piece of clothing fitted to the humanoid; outfits are picked with its `outfit`
 
 Use: `place: {x: {asset: characters/humanoid.yaml, params: {outfit: dress}}}`
 
-Keys: `chains`, `cover`, `cut`, `ease`, `layer`, `material`, `name`, `part`, `sole`, `thickness`, `type`, `weights`
+Keys: `chains`, `cover`, `cut`, `ease`, `fit`, `layer`, `material`, `name`, `part`, `sole`, `thickness`, `type`, `weights`
 
 | File | What it is |
 | --- | --- |
 | [clothing/boots.yaml](../../assets/clothing/boots.yaml) |  |
+| [clothing/camisole.yaml](../../assets/clothing/camisole.yaml) | Light sleeveless top on thin straps, scooped low front and back. |
+| [clothing/crop_top.yaml](../../assets/clothing/crop_top.yaml) | Cropped sleeveless top: it ends over the waist, the midriff bare. |
+| [clothing/denim_shorts.yaml](../../assets/clothing/denim_shorts.yaml) | Short denim shorts. |
 | [clothing/dress.yaml](../../assets/clothing/dress.yaml) | Sleeveless dress: a tight bodice plus the skirt shell, one colour. |
+| [clothing/evening_gown.yaml](../../assets/clothing/evening_gown.yaml) | Floor-length gown: a plunging V neck and a bare back. |
 | [clothing/flats.yaml](../../assets/clothing/flats.yaml) |  |
 | [clothing/jeans.yaml](../../assets/clothing/jeans.yaml) |  |
 | [clothing/long_sleeve_top.yaml](../../assets/clothing/long_sleeve_top.yaml) |  |
+| [clothing/mini_skirt.yaml](../../assets/clothing/mini_skirt.yaml) | Short flared skirt: a loose shell from the waist, weighted from the body under it (the thighs below the hips) so it swings with the legs. |
 | [clothing/shorts.yaml](../../assets/clothing/shorts.yaml) |  |
 | [clothing/skirt.yaml](../../assets/clothing/skirt.yaml) | A-line skirt to just above the knee: a loose shell from the waist, weighted from the body under it (the thighs below the hips) so it swings with the legs. |
+| [clothing/slip_dress.yaml](../../assets/clothing/slip_dress.yaml) | Short slip dress on thin straps: a low V neck, a low back, close to the body. |
 | [clothing/sneakers.yaml](../../assets/clothing/sneakers.yaml) |  |
+| [clothing/strapless_dress.yaml](../../assets/clothing/strapless_dress.yaml) | Strapless party dress, short and flared. |
+| [clothing/sundress.yaml](../../assets/clothing/sundress.yaml) | Short summer dress: a tight bodice and a skirt that flares from the waist, one colour. |
 | [clothing/sweater.yaml](../../assets/clothing/sweater.yaml) |  |
 | [clothing/t_shirt.yaml](../../assets/clothing/t_shirt.yaml) |  |
 | [clothing/tank_top.yaml](../../assets/clothing/tank_top.yaml) |  |
 | [clothing/trousers.yaml](../../assets/clothing/trousers.yaml) |  |
+| [clothing/underwear.yaml](../../assets/clothing/underwear.yaml) | What everyone has on under their clothes. |
+| [clothing/v_neck.yaml](../../assets/clothing/v_neck.yaml) | Fitted short-sleeved top with a low V neck. |
 
 ### item
 
@@ -291,7 +301,10 @@ Keys: `beats`, `category`, `demo`, `extends`, `holds`, `initial`, `layer`, `mirr
 | [motions/fist_pump.yaml](../../assets/motions/fist_pump.yaml) | Fist pump (geogen.103.17): "yes!" The right fist comes up beside the shoulder and is pulled down hard to the hip, with a dip at the knees. |
 | [motions/give.yaml](../../assets/motions/give.yaml) | Hand a carried thing to someone (geogen.103.10): a two-person motion, the giver's half of a hand-over. |
 | [motions/glance.yaml](../../assets/motions/glance.yaml) | Look at something for a while, then look back (geogen.103.4). |
+| [motions/hair_touch.yaml](../../assets/motions/hair_touch.yaml) | The right hand up in the hair, elbow out. |
+| [motions/hand_on_hip.yaml](../../assets/motions/hand_on_hip.yaml) | The left hand on the hip, elbow out. |
 | [motions/hands_behind_back.yaml](../../assets/motions/hands_behind_back.yaml) | Hands behind the back (geogen.103.17): an idle, standing at ease. |
+| [motions/hands_clasped.yaml](../../assets/motions/hands_clasped.yaml) | The hands held together in front. |
 | [motions/hands_on_hips.yaml](../../assets/motions/hands_on_hips.yaml) | Hands on the hips (geogen.103.17): an idle. |
 | [motions/hug.yaml](../../assets/motions/hug.yaml) | A hug (geogen.103.10): a two-person motion both people run, each with the other as `partner`. |
 | [motions/inspect.yaml](../../assets/motions/inspect.yaml) | Inspect (geogen.103.17): take a thing from the table in front, hold it up and turn it over in the hand, looking at it, then put it back where it stood. |
@@ -317,6 +330,8 @@ Keys: `beats`, `category`, `demo`, `extends`, `holds`, `initial`, `layer`, `mirr
 | [motions/sit_ground.yaml](../../assets/motions/sit_ground.yaml) | Sit on the ground (geogen.103.17): down onto the floor with the knees up and the arms round them, a while there, and back up. |
 | [motions/squat.yaml](../../assets/motions/squat.yaml) | A squat (geogen.103.12): sit back and down over planted feet with the arms reaching forward, then stand, `reps` times. |
 | [motions/stagger.yaml](../../assets/motions/stagger.yaml) | A stagger (geogen.103.5): the reaction a break inertializes into (a shove, a near fall). |
+| [motions/stand_easy.yaml](../../assets/motions/stand_easy.yaml) | The weight on the left leg, that hip out, the right knee loose. |
+| [motions/stand_easy_right.yaml](../../assets/motions/stand_easy_right.yaml) | The weight on the right leg, that hip out, the left knee loose: `stand_easy` the other way round. |
 | [motions/stretch.yaml](../../assets/motions/stretch.yaml) | Stretch (geogen.103.17): an idle. |
 | [motions/surprised.yaml](../../assets/motions/surprised.yaml) | Surprised (geogen.103.17): a start: the hands fly up in front of the chest, palms out, the body rocking back; then it relaxes. |
 | [motions/take.yaml](../../assets/motions/take.yaml) | Take a thing in one hand (geogen.103.4; the design's worked example 2): reach over it with the hand open, close the hand on the grip the thing offers (a plate's rim: rim), lift it to where it is carried. |
@@ -572,14 +587,15 @@ A floor-plan room's `type:`; `furnish: true` fills the room from it.
 | `ceiling_white` | painted_wall |
 | `ceramic_white` | painted_wall |
 | `chrome` | metal |
-| `cloth` | fabric |
+| `cloth` | garment |
 | `concrete` | concrete |
 | `crop_leaf` | painted_wall |
-| `denim` | fabric |
+| `denim` | garment |
 | `dirt` | dirt |
 | `door_paint` | painted_wall |
 | `fabric_linen` | fabric |
 | `fabric_velvet` | fabric |
+| `face_plain` | skin |
 | `fire_glow` | painted_wall |
 | `floor` | concrete |
 | `foliage_green` | painted_wall |
@@ -594,6 +610,7 @@ A floor-plan room's `type:`; `furnish: true` fills the room from it.
 | `hardwood_floor` | hardwood_floor |
 | `headlight` | painted_wall |
 | `jam` | painted_wall |
+| `knit` | garment |
 | `laminate` | hardwood_floor |
 | `lamp_glass` | painted_wall |
 | `lamp_iron` | painted_wall |
@@ -613,8 +630,18 @@ A floor-plan room's `type:`; `furnish: true` fills the room from it.
 | `play_paint` | painted_wall |
 | `play_yellow` | painted_wall |
 | `portal_glow` | painted_wall |
+| `print_dots` | garment |
+| `print_floral` | garment |
+| `print_floral_light` | garment |
+| `print_gingham` | garment |
+| `print_leopard` | garment |
+| `print_plaid` | garment |
+| `print_plaid_green` | garment |
+| `print_stripes` | garment |
+| `print_stripes_tonal` | garment |
 | `pumpkin_skin` | painted_wall |
 | `red_metal` | metal |
+| `rib_knit` | garment |
 | `road_paint_white` | painted_wall |
 | `road_paint_yellow` | painted_wall |
 | `rock` | rock |
@@ -622,6 +649,7 @@ A floor-plan room's `type:`; `furnish: true` fills the room from it.
 | `rubber_play` | concrete |
 | `rug` | cut_pile_carpet |
 | `sand` | dirt |
+| `satin` | garment |
 | `screen` | painted_wall |
 | `screen_on` | painted_wall |
 | `signal_amber` | painted_wall |
@@ -630,6 +658,7 @@ A floor-plan room's `type:`; `furnish: true` fills the room from it.
 | `skin` | skin |
 | `snow` | painted_wall |
 | `stone` | concrete |
+| `suiting` | garment |
 | `taillight` | painted_wall |
 | `tile_floor_grey` | tile |
 | `tile_subway` | tile |

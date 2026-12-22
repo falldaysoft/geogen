@@ -14,7 +14,7 @@ beats:
       RightHand: { target: [-0.2, "{height * 0.82}", "{height * 0.08}"], pole: [-1, -0.6, 0], grip: fist,
                    fingers: [0.1, 1, 0.2], palm: [1, 0, -0.2] }
     plant: feet
-    over: 0.35
+    over: 0.4
     interrupt: yield
     exit: down
     then: pump

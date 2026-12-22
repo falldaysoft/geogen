@@ -56,4 +56,4 @@ godot --path runtime/godot -- --scene cottage
 
 ## License
 
-MIT
+MIT. The base human mesh (`assets/characters/base/`) comes from MakeHuman's CC0 assets.

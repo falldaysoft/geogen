@@ -65,7 +65,7 @@ def test_lifting_the_tin_down_changes_his_life(godot_runtime, project_export):
     rt.call("player.teleport", pos=[-14.6, 0.05, -6.2])
     rt.call("time.advance", seconds=0.5, scale=1)       # (it is carried along with the player)
     rt.call("player.drop")
-    _week(rt)
+    _week(rt, visits=5)        # (a visit to spare: who sets out to see whom, and when, is up to them)
     walter, ada = _person(rt, "walter"), _person(rt, "ada")
     assert walter["life"]["chapter"] == "a_neighbour" and ada["life"]["chapter"] == "over_the_fence"
     assert [line["chapter"] for line in walter["life"]["story"]] == ["first_shoots", "the_garden_again", "a_neighbour"]

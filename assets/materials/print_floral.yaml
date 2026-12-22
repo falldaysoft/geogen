@@ -1,0 +1,21 @@
+# Garden flowers on navy: its own colours, whatever the garment is tinted.
+name: print_floral
+texture:
+  type: garment
+  params:
+    tile: 0.5
+    seed: 5
+    own_ground: true
+    knit: plain
+    yarn: 0.0018
+    print: floral
+    repeat: 0.062
+    base_color: [34, 46, 86]
+    colors: [[236, 120, 130], [250, 236, 226], [94, 146, 104]]
+size: [1024, 1024]
+tile_size: 0.5
+pbr:
+  roughness: 1.0
+  metallic: 0.0
+  normal_strength: 1.0
+  ao_strength: 0.0

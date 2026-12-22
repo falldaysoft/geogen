@@ -137,13 +137,13 @@ def parse_chain(name: str, spec: dict, skeleton: Skeleton) -> Chain:
 POSE_CLIP_SECONDS = 0.25
 
 # Vertex-colour multipliers over the light neutral skin / hair materials.
-SKIN_TONES = [(1.0, 0.97, 0.95), (0.98, 0.9, 0.84), (0.9, 0.76, 0.66), (0.74, 0.56, 0.44),
-              (0.55, 0.39, 0.3), (0.38, 0.26, 0.2)]          # skin_tone 0 (light) .. 1 (dark)
+SKIN_TONES = [(1.0, 0.94, 0.9), (1.0, 0.86, 0.76), (0.94, 0.73, 0.59), (0.78, 0.54, 0.39),
+              (0.58, 0.37, 0.26), (0.4, 0.25, 0.18)]          # skin_tone 0 (light) .. 1 (dark)
 HAIR_COLORS = {"black": (0.13, 0.11, 0.1), "dark_brown": (0.28, 0.19, 0.13), "brown": (0.45, 0.3, 0.19),
-               "auburn": (0.55, 0.26, 0.14), "blonde": (0.92, 0.78, 0.5), "light_blonde": (1.0, 0.92, 0.72),
+               "auburn": (0.55, 0.26, 0.14), "blonde": (1.0, 0.79, 0.44), "light_blonde": (1.0, 0.92, 0.72),
                "red": (0.72, 0.3, 0.14), "grey": (0.62, 0.61, 0.6), "white": (0.92, 0.91, 0.9)}
-EYE_COLORS = {"brown": (84, 56, 36), "dark_brown": (52, 34, 24), "hazel": (120, 96, 50), "green": (74, 110, 70),
-              "blue": (64, 104, 150), "grey": (110, 120, 128)}
+EYE_COLORS = {"brown": (84, 56, 36), "dark_brown": (52, 34, 24), "hazel": (120, 96, 50), "green": (88, 104, 72),
+              "blue": (84, 112, 142), "grey": (110, 120, 128)}
 FACE_KEYS = {"box", "min_normal", "eye_color", "eye_v", "eye_spacing", "eye_size", "brow_color", "brow_thickness",
              "brow_arch", "lashes", "lip_color", "lip_strength", "mouth_v", "mouth_width", "blush", "freckles", "smile",
              "age", "stubble"}
@@ -200,6 +200,22 @@ def face_material(spec: dict, skin):
     return _face_materials[key]
 
 
+_eye_materials: dict = {}
+
+
+def eye_material(rgb):
+    """The eyeball material for one iris colour (shared)."""
+    from ..materials.material import Material
+    from ..textures.character import EyeTextureGenerator
+
+    key = tuple(int(c) for c in rgb)
+    if key not in _eye_materials:
+        _eye_materials[key] = Material(name="eye", texture_generator=EyeTextureGenerator(width=256, height=256, seed=3, iris=key),
+                                       texture_size=(256, 256), roughness=0.12, metallic=0.0, normal_strength=0.0,
+                                       tile_size=(1.0, 1.0))
+    return _eye_materials[key]
+
+
 def apply_face(mesh: Mesh, box, material, min_normal: float = 0.25) -> Mesh:
     """Give the front of the head its own material slot with planar 0-1 UVs over ``box``
     ([x0, y0, x1, y1], rest pose). The region's vertices are duplicated so the rest of the
@@ -235,8 +251,9 @@ CLOTH_COLORS = {"white": (0.95, 0.95, 0.94), "cream": (0.94, 0.9, 0.8), "black":
                 "mustard": (0.86, 0.66, 0.22), "olive": (0.42, 0.45, 0.24), "green": (0.22, 0.5, 0.32),
                 "teal": (0.12, 0.47, 0.5), "lavender": (0.67, 0.6, 0.82), "brown": (0.42, 0.28, 0.18),
                 "tan": (0.73, 0.59, 0.41), "sky": (0.55, 0.72, 0.9)}
+OUTFIT_KEYS = {"garment", "color", "fabric"}
 GARMENT_KEYS = {"kind", "name", "type", "part", "material", "layer", "thickness", "cover", "chains", "cut", "weights",
-                "ease", "sole"}
+                "ease", "sole", "fit"}
 SOLE_KEYS = {"height", "color", "material"}
 GARMENT_PARTS = ("top", "bottom", "dress", "shoes")      # what a garment is worn as (clipping QA's waist check)
 
@@ -552,7 +569,7 @@ def transfer_weights(shell: Mesh, body: Mesh, neighbours: int = 12, smooth: int 
 
 
 HUG_BONES = ("Hips", "Spine", "Chest", "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg")
-HUG_CLEARANCE = 0.01          # m a loose garment's outer wall stands off the body
+HUG_CLEARANCE = 0.007         # m a loose garment's outer wall stands off the body
 FAN_CENTRE = 0.25            # a vertex under this share of its neighbours' distance from the centre line is a cap's centre
 HUG_REACH = 0.05              # m: how far inside the body's surface a buried start-cap vertex is still brought out
 
@@ -599,6 +616,43 @@ def hug_body(shell: Mesh, body: Mesh, names, clearance: float = HUG_CLEARANCE,
     wall = np.zeros(len(radius), bool) if s_range is None or shell.uvs is None else shell.uvs[:, 1] >= s_range[0] - 1e-6
     move = ok & (radius < want) & ((radius > want - HUG_REACH) | wall) & ~_fan_centres(shell, radius)
     shell.vertices[move] = origin[move] + direction[move] * want[move, None]
+    if s_range is not None and shell.uvs is not None:
+        _fall(shell, ok & (shell.uvs[:, 1] >= s_range[0] - 1e-6), outer)
+
+
+def _fall(shell: Mesh, rows: np.ndarray, outer: np.ndarray, taper: float = 0.12) -> None:
+    """Let a hugged wall fall as cloth does: from where the body is widest it drops straight (coming in
+    at most ``taper`` m a metre), not back in to the outline it was authored with, and its line down the
+    side is evened, never into the body. In place; the lining moves with the outer wall."""
+    v, turns = shell.vertices, np.linspace(-np.pi, np.pi, 73)[:-1]
+    key = np.round(shell.uvs[:, 1], 5)
+    angle, radius = np.arctan2(v[:, 0], v[:, 2]), np.hypot(v[:, 0], v[:, 2])
+    levels = [np.flatnonzero(rows & outer & (key == s)) for s in np.unique(key[rows & outer])]
+    levels = [i for i in levels if len(i) >= 6]
+    if len(levels) < 4:
+        return
+    levels.sort(key=lambda i: -v[i, 1].mean())
+    y = np.array([v[i, 1].mean() for i in levels])
+    held = np.array([np.interp(turns, angle[i][np.argsort(angle[i])], radius[i][np.argsort(angle[i])],
+                               period=2 * np.pi) for i in levels])
+    line = held.copy()
+    for k in range(1, len(y)):
+        line[k] = np.maximum(line[k], line[k - 1] - taper * (y[k - 1] - y[k]))
+    for _ in range(3):
+        even = line.copy()
+        even[1:-1] = (line[:-2] + 2 * line[1:-1] + line[2:]) / 4
+        line = np.maximum(even, held)
+    grow = line - held                                      # (rings, turns), read back at each vertex's height and turn
+    i = np.flatnonzero(rows)
+    at = np.interp(-v[i, 1], -y, np.arange(len(y)))
+    k = np.minimum(at.astype(int), len(y) - 2)
+    across = (angle[i] + np.pi) / (2 * np.pi) * len(turns)
+    a, b = across.astype(int) % len(turns), (across.astype(int) + 1) % len(turns)
+    f, g = at - k, across - np.floor(across)
+    out = (1 - f) * ((1 - g) * grow[k, a] + g * grow[k, b]) + f * ((1 - g) * grow[k + 1, a] + g * grow[k + 1, b])
+    scale = 1 + out / np.maximum(radius[i], 1e-9)
+    shell.vertices[i, 0] *= scale
+    shell.vertices[i, 2] *= scale
 
 
 def _fan_centres(shell: Mesh, radius: np.ndarray) -> np.ndarray:
@@ -675,8 +729,9 @@ def leg_weights(shell: Mesh, skeleton: Skeleton, body: Mesh | None = None, rise:
     their tops come when they lift level, so no ring that stays level is in their way. So it goes
     where the legs go together (up onto the lap when seated) and hangs from the pelvis when they
     part (a stride), and its rings fan round the hip like an elbow's. ``drape`` then gives each
-    ring its girth back and room for the legs. No shin weights: a hem near the knee doesn't swing
-    down with the lower leg when seated. ``cap``: the arc length (uv v) of the first key ring; the
+    ring its girth back and room for the legs. A hem near the knee has no shin weights (it doesn't
+    swing down with the lower leg when seated); a skirt to mid-calf or longer goes with the shins below
+    the knee, or they would come through it. ``cap``: the arc length (uv v) of the first key ring; the
     start cap before it, tucked under a top round the spine, rides what the ``body`` there does."""
     from ..core.skin import normalize_weights
 
@@ -695,6 +750,13 @@ def leg_weights(shell: Mesh, skeleton: Skeleton, body: Mesh | None = None, rise:
     left = 0.5 + split * (2 * smoothstep((shell.vertices[:, 0] + seam) / (2 * seam)) - 1)
     dense[:, names.index("LeftUpperLeg")] = thigh * left
     dense[:, names.index("RightUpperLeg")] = thigh * (1 - left)
+    knee_y = float(skeleton["LeftLowerLeg"].head[1])
+    if float(y.min()) < knee_y - LONG_SKIRT:
+        shin = smoothstep((knee_y + 0.05 - y) / 0.14)
+        for side in ("Left", "Right"):
+            upper, lower = names.index(f"{side}UpperLeg"), names.index(f"{side}LowerLeg")
+            dense[:, lower] = dense[:, upper] * shin
+            dense[:, upper] *= 1 - shin
     if body is not None and cap is not None and shell.uvs is not None:
         # The start cap takes as much of the body's weights as is on bones other than the pelvis
         # and legs (bent forward, the spine would take the skin out through a cap on the Hips).
@@ -702,7 +764,9 @@ def leg_weights(shell: Mesh, skeleton: Skeleton, body: Mesh | None = None, rise:
         transfer_weights(under, body, neighbours=4, smooth=0)      # (the skin right under it: smoothed, the pelvis leaks in)
         body_dense = dense_weights(under, dense.shape[1])
         share = 1.0 - body_dense[:, [names.index(n) for n in ("Hips", "LeftUpperLeg", "RightUpperLeg")]].sum(axis=1)
-        share = np.clip(share, 0.0, 1.0) * np.clip((cap - shell.uvs[:, 1]) / CAP_EASE, 0.0, 1.0)
+        # So does a waist that sits up on the spine, eased in above the pelvis.
+        above = np.maximum(np.clip((cap - shell.uvs[:, 1]) / CAP_EASE, 0.0, 1.0), smoothstep((y - hip_y - 0.06) / 0.05))
+        share = np.clip(share, 0.0, 1.0) * above
         dense = (1 - share[:, None]) * dense + share[:, None] * body_dense
     shell.joints, shell.weights = normalize_weights(None, dense)
 
@@ -863,8 +927,11 @@ def build_humanoid(spec: dict, name: str, material_loader, assets_dir: Path, par
         chains.append(parse_chain(chain_name, chain_spec, skeleton))
         if chain_spec.get("mirror"):
             mirrored.add(chain_name)
-    if not chains:
-        raise ValueError(f"'{name}': body needs at least one chain")
+    base_spec = spec.get("base")
+    if base_spec:                       # a slider body (generators/fitted.py): no lofted chains
+        chains, mirrored = [], set()
+    elif not chains:
+        raise ValueError(f"'{name}': body needs at least one chain or a base")
     crease = float(spec.get("crease_angle", 75.0))
     skin = material_loader.load(spec.get("material", "skin"))
     tone = tuple(skin_tone(spec.get("skin_tone", 0.2)))
@@ -881,15 +948,27 @@ def build_humanoid(spec: dict, name: str, material_loader, assets_dir: Path, par
     by_name = {c.name: c for c in chains}
     slot_colors = [(tone, skin)]
     materials = [skin]
+    fitted_garments = []          # with a `base`: what is cut from its cloth layer
     loose = []
     worn = []                     # meta.humanoid.garments: what is worn, and (below) its vertices
     levels = []                   # span ends given as {level: chain}
     for item in outfits[outfit_name] or []:
         garment = load_garment(assets_dir, item["garment"], params or {})
+        known_keys(item, OUTFIT_KEYS, f"'{name}': outfit '{outfit_name}'")
+        fabric = str(item.get("fabric") or "none")
+        if fabric != "none":                                 # a print or another cloth than the garment's own
+            garment = {**garment, "material": fabric}
         color = _color(item.get("color", "grey"), CLOTH_COLORS, "cloth colour")
         base = material_loader.load(garment.get("material", "cloth"))
+        if getattr(base.texture_generator, "own_ground", False):
+            color = (1.0, 1.0, 1.0)
         worn.append({"name": item["garment"], "part": garment.get("part"), "slot": None, "shell": None, "spans": {}})
-        if garment.get("cover"):
+        if garment.get("cover") and base_spec:
+            worn[-1]["slot"] = len(materials)
+            materials.append(base)
+            slot_colors.append((color, base))
+            fitted_garments.append((garment, color, base))
+        elif garment.get("cover"):
             slot = len(materials)
             worn[-1]["slot"] = slot
             materials.append(copy.copy(base))
@@ -933,7 +1012,10 @@ def build_humanoid(spec: dict, name: str, material_loader, assets_dir: Path, par
         slot_colors.append((tuple(float(v) for v in _color(mark.get("color", "black"), spec.get("colors") or {},
                                                              "marking colour")), skin))
         materials.append(copy.copy(skin))
-    waist_overlap = lap_waist(worn, by_name, skeleton, loose)
+    if base_spec:
+        waist_overlap = None                             # (below, once a skirt has its shape)
+    else:
+        waist_overlap = lap_waist(worn, by_name, skeleton, loose)
     for entry, chain_name, k, ref in levels:
         from .ringloft import ChainPath
 
@@ -946,81 +1028,115 @@ def build_humanoid(spec: dict, name: str, material_loader, assets_dir: Path, par
         i = path.bones.index(bone)
         at = (bone, float((height - path.points[i][1]) / (path.points[i + 1][1] - path.points[i][1])))
         span.start, span.end = (at, span.end) if k == 0 else (span.start, at)
-    mesh = loft_body(skeleton, chains, crease, mirrored, materials if len(materials) > 1 else None)
-    budget = spec.get("max_triangles")
-    if budget and len(mesh.faces) > int(budget):
-        mesh = meshops.decimate(mesh, int(budget) / len(mesh.faces), crease_angle=crease)
-    # Sculpted parts go on after the body's decimation, which would flatten them: soles (their flat
-    # tread and sharp edge are the point), hands and the head, joined in one union.
-    parts = []
+    covered = face_part = None
+    if base_spec:
+        from .basebody import load_base
+        from .fitted import build_person
 
-    def sculpted(part: Mesh, slot: int = 0) -> None:
-        if len(materials) > 1:
-            part.face_materials = np.full(len(part.faces), slot, dtype=np.int64)
-            part.materials = list(materials)
-        part.material = skin
-        parts.append(part)
-
-    for entry in worn:
-        if entry.get("sole") is not None:
-            left = build_sole(mesh, skeleton, entry["sole_height"])
-            if left is not None:
-                for sole in (left, mirror_mesh(left, skeleton)):
-                    sculpted(sole, entry["sole"])
-    hands = None
-    if spec.get("hands"):
-        known_keys(spec["hands"], HAND_KEYS, f"'{name}': body.hands")
-        wrist = tuple(float(r) for r in spec["hands"].get("wrist", (0.02, 0.028)))
-        left, hands = build_hand(skeleton, float(spec["hands"].get("size", 1.0)), wrist)
-        for hand_mesh in (left, mirror_mesh(left, skeleton)):
-            sculpted(uvmap.box_project(hand_mesh))
-    head = None
-    if spec.get("head"):
-        head, head_origin = sculpted_head(spec["head"], spec.get("face"), skeleton)
-        head_mesh = build_head(head, head_origin)
-        head_mesh.joints, head_mesh.weights = head_weights(head_mesh, skeleton, float(spec["head"].get("blend", 0.04)),
-                                                           float(spec["head"].get("weight_shift", -0.06)))
-        sculpted(uvmap.box_project(head_mesh))
-    if parts:
-        if len(materials) > 1 and mesh.materials is None:
-            mesh.materials = list(materials)
-        mesh = csg.union(mesh, *parts, crease_angle=crease)
-    if len(materials) > 1:
-        # Map the union's slots (ordered by first appearance) back to ours by material identity.
-        slots, result_materials = mesh.effective_face_materials()
-        ours = [next(i for i, m in enumerate(materials) if m is r) for r in result_materials]
-        mesh.face_materials = np.asarray(ours)[slots]
-        mesh.materials = list(materials)
+        brow = np.asarray(_color(spec.get("brow_color", spec.get("hair_color", "brown")), HAIR_COLORS, "hair colour"))
+        brow = brow * min(1.0, BROW_LUMINANCE / max(float(brow @ [0.2126, 0.7152, 0.0722]), 1e-6)) * 0.5 + np.asarray(tone) * 0.05
+        person = build_person(
+            load_base(str(content_roots.find(base_spec["mesh"], assets_dir))), spec, skeleton, fitted_garments, tone,
+            {"skin": skin, "plain": material_loader.load("face_plain"),
+             "eye": eye_material(_color((spec.get("paint") or {}).get("eye_color", "brown"), EYE_COLORS, "eye colour"))}, brow, tucked=bool(loose))
+        mesh, face_part, covered = person.body, person.face, person.covered
+        head, head_origin = person.head, person.head.origin
+        slot_of = [g["slot"] for g in worn if g["slot"] is not None]
+        vertex_slot = np.where(person.slots < 0, 0, np.array([*slot_of, 0])[person.slots])
+        soles = []
         for entry in worn:
-            if entry["part"] == "top" and entry["slot"] is not None:
-                smooth_hem(mesh, entry["slot"], skeleton.names)
-        slots_out: list = []
-        mesh = split_by_slot(mesh, slot_colors, slots_out)
-        vertex_slot = slots_out[0]
+            if entry.get("sole") is None:
+                continue
+            shoe = mesh.take(np.arange(len(mesh.vertices)))
+            shoe.vertices = np.where((vertex_slot == entry["slot"])[:, None], mesh.vertices, [0.0, 9.0, 0.0])
+            left = build_sole(shoe, skeleton, entry["sole_height"])
+            if left is None:
+                continue
+            for sole in (left, mirror_mesh(left, skeleton)):
+                rgb, sole.material = slot_colors[entry["sole"]]
+                sole.colors = np.tile([*rgb, 1.0], (len(sole.vertices), 1))
+                sole = meshops.ensure_normals(sole, crease)
+                soles.append(sole)
+                vertex_slot = np.concatenate([vertex_slot, np.full(len(sole.vertices), entry["sole"])])
+                covered = np.concatenate([covered, np.zeros(len(sole.faces), bool)])
+        if soles:
+            mesh = Mesh.merge([mesh, *soles])
     else:
-        mesh.material = skin
-        mesh.colors = np.tile([*tone, 1.0], (len(mesh.vertices), 1))
-        vertex_slot = np.zeros(len(mesh.vertices), dtype=np.int64)
-    if spec.get("face"):
-        face = dict(spec["face"])
-        mesh = apply_face(mesh, face["box"], face_material(face, skin), float(face.get("min_normal", 0.25)))
-    if head is not None or hands is not None:
-        # Shade the head and hands from their sculpts, not from how the simplifier triangulated them.
-        mesh.normals = meshops.ensure_normals(mesh, crease).normals.copy()
-        if head is not None:
-            on = np.abs(head(mesh.vertices - head_origin)) < 2e-4
-            mesh.normals[on] = sdf_normals(head, mesh.vertices[on] - head_origin)
-            # Shade it from its own sculpt: sockets, under the nose and lip, round the ears and
-            # under the jaw (a flat-lit face otherwise reads as paint on an egg).
-            if mesh.colors is not None:
-                bare = on & np.all(np.abs(mesh.colors[:, :3] - tone) < 1e-6, axis=1)    # (not a collar on the neck)
-                ao = sdf_occlusion(head, mesh.vertices[bare] - head_origin, mesh.normals[bare])
-                mesh.colors[bare, :3] *= (1.0 - HEAD_AO * (1.0 - ao))[:, None]
-        if hands is not None:
-            for side in (1, -1):                         # the right hand is the left's mirror image
-                local = mesh.vertices * [side, 1, 1]
-                on = (local[:, 0] > 0) & (np.abs(hands(local)) < 2e-4)
-                mesh.normals[on] = sdf_normals(hands, local[on]) * [side, 1, 1]
+        mesh = loft_body(skeleton, chains, crease, mirrored, materials if len(materials) > 1 else None)
+        budget = spec.get("max_triangles")
+        if budget and len(mesh.faces) > int(budget):
+            mesh = meshops.decimate(mesh, int(budget) / len(mesh.faces), crease_angle=crease)
+        # Sculpted parts go on after the body's decimation, which would flatten them: soles (their flat
+        # tread and sharp edge are the point), hands and the head, joined in one union.
+        parts = []
+
+        def sculpted(part: Mesh, slot: int = 0) -> None:
+            if len(materials) > 1:
+                part.face_materials = np.full(len(part.faces), slot, dtype=np.int64)
+                part.materials = list(materials)
+            part.material = skin
+            parts.append(part)
+
+        for entry in worn:
+            if entry.get("sole") is not None:
+                left = build_sole(mesh, skeleton, entry["sole_height"])
+                if left is not None:
+                    for sole in (left, mirror_mesh(left, skeleton)):
+                        sculpted(sole, entry["sole"])
+        hands = None
+        if spec.get("hands"):
+            known_keys(spec["hands"], HAND_KEYS, f"'{name}': body.hands")
+            wrist = tuple(float(r) for r in spec["hands"].get("wrist", (0.02, 0.028)))
+            left, hands = build_hand(skeleton, float(spec["hands"].get("size", 1.0)), wrist)
+            for hand_mesh in (left, mirror_mesh(left, skeleton)):
+                sculpted(uvmap.box_project(hand_mesh))
+        head = None
+        if spec.get("head"):
+            head, head_origin = sculpted_head(spec["head"], spec.get("face"), skeleton)
+            head_mesh = build_head(head, head_origin)
+            head_mesh.joints, head_mesh.weights = head_weights(head_mesh, skeleton, float(spec["head"].get("blend", 0.04)),
+                                                               float(spec["head"].get("weight_shift", -0.06)))
+            sculpted(uvmap.box_project(head_mesh))
+        if parts:
+            if len(materials) > 1 and mesh.materials is None:
+                mesh.materials = list(materials)
+            mesh = csg.union(mesh, *parts, crease_angle=crease)
+        if len(materials) > 1:
+            # Map the union's slots (ordered by first appearance) back to ours by material identity.
+            slots, result_materials = mesh.effective_face_materials()
+            ours = [next(i for i, m in enumerate(materials) if m is r) for r in result_materials]
+            mesh.face_materials = np.asarray(ours)[slots]
+            mesh.materials = list(materials)
+            for entry in worn:
+                if entry["part"] == "top" and entry["slot"] is not None:
+                    smooth_hem(mesh, entry["slot"], skeleton.names)
+            slots_out: list = []
+            mesh = split_by_slot(mesh, slot_colors, slots_out)
+            vertex_slot = slots_out[0]
+        else:
+            mesh.material = skin
+            mesh.colors = np.tile([*tone, 1.0], (len(mesh.vertices), 1))
+            vertex_slot = np.zeros(len(mesh.vertices), dtype=np.int64)
+        if spec.get("face"):
+            face = dict(spec["face"])
+            mesh = apply_face(mesh, face["box"], face_material(face, skin), float(face.get("min_normal", 0.25)))
+        if head is not None or hands is not None:
+            # Shade the head and hands from their sculpts, not from how the simplifier triangulated them.
+            mesh.normals = meshops.ensure_normals(mesh, crease).normals.copy()
+            if head is not None:
+                on = np.abs(head(mesh.vertices - head_origin)) < 2e-4
+                mesh.normals[on] = sdf_normals(head, mesh.vertices[on] - head_origin)
+                # Shade it from its own sculpt: sockets, under the nose and lip, round the ears and
+                # under the jaw (a flat-lit face otherwise reads as paint on an egg).
+                if mesh.colors is not None:
+                    bare = on & np.all(np.abs(mesh.colors[:, :3] - tone) < 1e-6, axis=1)    # (not a collar on the neck)
+                    ao = sdf_occlusion(head, mesh.vertices[bare] - head_origin, mesh.normals[bare])
+                    mesh.colors[bare, :3] *= (1.0 - HEAD_AO * (1.0 - ao))[:, None]
+            if hands is not None:
+                for side in (1, -1):                         # the right hand is the left's mirror image
+                    local = mesh.vertices * [side, 1, 1]
+                    on = (local[:, 0] > 0) & (np.abs(hands(local)) < 2e-4)
+                    mesh.normals[on] = sdf_normals(hands, local[on]) * [side, 1, 1]
 
     root = SceneNode(name)
     joints, nodes = skeleton.build()
@@ -1028,6 +1144,10 @@ def build_humanoid(spec: dict, name: str, material_loader, assets_dir: Path, par
     body = root.add_child(SceneNode("body", mesh=mesh))
     body.meta["collider"] = "none"
     body.skin = Skin.bind(body, [nodes[n] for n in skeleton.names], name=f"{name}_skin")
+    if face_part is not None:
+        face_node = root.add_child(SceneNode("face", mesh=face_part))
+        face_node.meta["collider"] = "none"
+        face_node.skin = Skin.bind(face_node, [nodes[n] for n in skeleton.names], name=f"{name}_face_skin")
     # The closed body, kept beside the drawn one (bound now, in the rest pose) in case loose
     # clothes hide faces of it: fitting, draping and QA need the whole solid (closed_body).
     closed = root.add_child(SceneNode(CLOSED_BODY, mesh=mesh))
@@ -1045,7 +1165,7 @@ def build_humanoid(spec: dict, name: str, material_loader, assets_dir: Path, par
         if style.get("sculpt") is not None:
             if head is None:
                 raise ValueError(f"'{name}': hair style '{hair_style}' is sculpted, which needs a body.head")
-            hair_mesh = build_sculpted_hair(head, head_origin, style["sculpt"], skeleton, color)
+            hair_mesh = build_sculpted_hair(head, head_origin, style["sculpt"], skeleton, color, style.get("locks"))
             hair_mesh.material = material_loader.load(style.get("material", "hair"))
         else:
             hair_mesh = build_hair(style, skeleton, material_loader, crease)
@@ -1104,6 +1224,14 @@ def build_humanoid(spec: dict, name: str, material_loader, assets_dir: Path, par
                   if enabled((c or {}).get("when", True))}
         root.clips.extend(generate_clip(skeleton, base, clip_name, clip_spec, poses=poses, roots=roots)
                           for clip_name, clip_spec in wanted.items())
+    if base_spec and draped:                            # a tucked top lies flat under the waistband
+        tops = [g["slot"] for g in worn if g["part"] in ("top", "dress")]
+        waist = skirt_waist(root.find("clothes").mesh, draped)
+        pressed = np.where(np.isin(vertex_slot, tops), smoothstep((waist + 0.004 - mesh.vertices[:, 1]) / 0.012), 0.0)
+        # (toward the centre line, not along the normals: a seam's copies have to stay together)
+        inward = mesh.vertices * [1.0, 0.0, 1.0]
+        inward /= np.maximum(np.linalg.norm(inward, axis=1, keepdims=True), 1e-6)
+        mesh.vertices = mesh.vertices - inward * (0.008 * pressed)[:, None]
     from . import drape
 
     drape_report, hidden = drape.fit(root, draped, set(seats)) if draped else ({}, None)
@@ -1117,6 +1245,17 @@ def build_humanoid(spec: dict, name: str, material_loader, assets_dir: Path, par
     drop = hidden[mesh.faces].all(axis=1) if hidden is not None else None
     if drop is not None and mesh.face_materials is not None:
         drop &= mesh.face_materials == 0
+    if covered is not None:
+        drop = covered if drop is None else drop | covered
+    skirts = [g for g in worn if len(g.get("shell_vertices", ()))] if base_spec else []
+    if skirts and mesh.face_materials is not None:
+        # A top tucked into a skirt ends a little under its waist: further down it is never seen, and
+        # sitting folds it out through the cloth.
+        waist = skirt_waist(root.find("clothes").mesh, draped)
+        tops = [g["slot"] for g in worn if g["part"] in ("top", "dress")]
+        waist -= TUCK
+        tucked = np.isin(vertex_slot, tops)[mesh.faces].all(axis=1) & (mesh.vertices[mesh.faces][:, :, 1].mean(axis=1) < waist)
+        drop = tucked if drop is None else drop | tucked
     if drop is not None and drop.any():
         drawn = mesh.copy()
         drawn.faces = mesh.faces[~drop]
@@ -1154,6 +1293,14 @@ def build_humanoid(spec: dict, name: str, material_loader, assets_dir: Path, par
         root.meta["humanoid"]["drape"] = drape_report
     if arms_report:
         root.meta["humanoid"]["arms"] = arms_report     # {clip: degrees its arms swing out to clear this body}
+    if base_spec:
+        from .fitted import waist_overlap as fitted_overlap
+
+        skirt = next((g for g in worn if g["part"] == "bottom" and len(g.get("shell_vertices", ()))), None)
+        clothes = root.find("clothes")
+        waist = skirt_waist(clothes.mesh, draped) if skirt and clothes is not None else None
+        waist_overlap = fitted_overlap([g for g, _, _ in fitted_garments], skeleton,
+                                       float(skeleton.landmarks["head_top"][1]) / 1.7, waist)
     if waist_overlap is not None:
         root.meta["humanoid"]["waist_overlap"] = round(float(waist_overlap), 4)
     from ..motion import rig_extras
@@ -1161,6 +1308,13 @@ def build_humanoid(spec: dict, name: str, material_loader, assets_dir: Path, par
     root.meta["rig"] = rig_extras(root)                 # what a runtime's motion rig poses this body with
     # What is worn, for clipping QA: each garment's vertices of `body` (tight) and of `clothes` (loose).
     # (The face's vertices are copies appended after the split: bare skin.)
+    if base_spec:                                       # (last: it adds vertices, copies along the seams)
+        from .fitted import lay_cloth
+
+        cloth = [g["slot"] for g in worn if g["slot"] is not None and g["part"] != "shoes"]
+        laid, source = lay_cloth(body.mesh, np.isin(vertex_slot, cloth), skeleton)
+        if laid is not None:
+            body.mesh, vertex_slot = laid, vertex_slot[source]
     root.meta["humanoid"]["garments"] = [
         {"name": g["name"], "part": g["part"],
          "body": np.flatnonzero(np.isin(vertex_slot, [k for k in (g["slot"], g.get("sole")) if k is not None])),
@@ -1169,6 +1323,17 @@ def build_humanoid(spec: dict, name: str, material_loader, assets_dir: Path, par
     return root
 
 
+def skirt_waist(clothes: Mesh, draped: list) -> float:
+    """The height of a skirt's or dress's first ring: where it comes out of the body (its cap above is buried)."""
+    out = []
+    for shell in draped:
+        v = np.asarray(shell["vertices"])
+        wall = v if shell.get("s_range") is None else v[clothes.uvs[v, 1] >= shell["s_range"][0] - 1e-6]
+        out.append(float(clothes.vertices[wall, 1].max()))
+    return min(out)
+
+
+TUCK = 0.03                      # m a top tucked into a skirt runs on under its waist
 CLOSED_BODY = "body_closed"      # the whole body, hidden and build-only, beside a drawn `body` with faces left out
 
 
@@ -1221,18 +1386,39 @@ def seat_contact(root, clip: str) -> tuple[float, SceneNode, np.ndarray, np.ndar
     return contact, actor, mesh, dominant
 
 
+THIGH_DROP = 0.3            # how far below the hips a seated person's knees may be, as a share of the thigh
+
+
 def fit_seats(root, skeleton: Skeleton, poses: dict) -> dict[str, float]:
     """Seated poses declare ``seat``: the seat surface's height in the body frame they were
     solved for. Measure where this body's seat flesh (and cloth) actually is, move the seat
     there (SEAT_SINK into it) and re-solve the ``floor: true`` IK targets (feet, hands on a
-    table) by the same amount, so the feet stay on the floor. Returns {pose: seat height}."""
+    table) by the same amount, so the feet stay on the floor. Someone too short for the seat sits back on
+    it with the thighs no steeper than ``THIGH_DROP`` and the feet hanging clear of the floor (they
+    would slide off its edge until they stood). Returns {pose: seat height}."""
+    legs = ("LeftUpperLeg", "LeftLowerLeg", "LeftFoot")
+    person = all(b in skeleton.names for b in legs)             # (an animal's legs are its own)
+    if person:
+        hip, knee, ankle = (skeleton[b].head for b in legs)
+        thigh, shin = float(np.linalg.norm(knee - hip)), float(np.linalg.norm(ankle - knee))
+
+    def hang(spec: dict) -> dict:
+        """The pose with its feet no lower than level enough thighs let them be."""
+        out = copy.deepcopy(spec)
+        for end, entry in (out.get("ik") or {}).items() if person else ():
+            if end.endswith("Foot") and isinstance(entry, dict) and entry.get("floor"):
+                ahead = float(entry["target"][2]) - float(hip[2]) - thigh * float(np.sqrt(1 - THIGH_DROP**2))
+                low = float(hip[1]) - THIGH_DROP * thigh - float(np.sqrt(max(shin**2 - ahead**2, 0.0)))
+                entry["target"] = [entry["target"][0], max(float(entry["target"][1]), low), entry["target"][2]]
+        return out
+
     seats = {}
     for name, spec in poses.items():
         if spec.get("seat") is None:
             continue
         spec = copy.deepcopy(spec)
         for attempt in range(8):
-            clip = pose_clips(skeleton, {name: spec})[0]
+            clip = pose_clips(skeleton, {name: hang(spec)})[0]
             _replace_clip(root, clip)
             found = seat_contact(root, clip.name)
             if found is None:
@@ -1245,13 +1431,15 @@ def fit_seats(root, skeleton: Skeleton, poses: dict) -> dict[str, float]:
             for entry in (spec.get("ik") or {}).values():
                 if isinstance(entry, dict) and entry.get("floor"):
                     entry["target"] = [entry["target"][0], float(entry["target"][1]) + delta, entry["target"][2]]
+        spec = hang(spec)
         poses[name] = spec
         seats[name] = round(float(spec["seat"]), 4)
     return seats
 
 
+LONG_SKIRT = 0.18            # m below the knee a hem has to reach for the skirt to go with the shins
 CONTACT_TOLERANCE = 0.0005    # m: a contact fit stops once the hand is this close to where it should be
-CONTACT_SEARCH = 0.15         # m up or down a contact is looked for
+CONTACT_SEARCH = 0.2         # m up or down a contact is looked for
 CONTACT_STEP = 0.01           # m the search comes down by before it narrows (thinner than anything a hand rests on)
 CONTACT_SLIDE = 0.02          # m a resting hand slides along its bone at a time to take its forearm out of the body
 
@@ -1314,8 +1502,10 @@ def fit_contacts(root, skeleton: Skeleton, poses: dict, shells: list[dict]) -> d
                     # step down until it touches, then halve that step.
                     touching = lambda t: depth(obstacles, hand + up * t).max() > -CLEARANCE  # noqa: E731
                     hi = CONTACT_SEARCH
-                    if touching(hi):
-                        raise ValueError(f"pose '{name}' ik '{end}': the hand is still in something {hi} m up {bone}")
+                    while touching(hi):                    # something hangs over the lap (a full bust): start under it
+                        hi -= CONTACT_STEP
+                        if hi < -CONTACT_SEARCH:
+                            return 0.0, np.inf             # no gap here: further along the bone
                     lo = hi - CONTACT_STEP
                     while not touching(lo):
                         hi, lo = lo, lo - CONTACT_STEP
@@ -1349,6 +1539,8 @@ def fit_contacts(root, skeleton: Skeleton, poses: dict, shells: list[dict]) -> d
                 entry["target"] = [entry["target"][0], entry["target"][1], float(entry["target"][2]) + CONTACT_SLIDE]
             slid += CONTACT_SLIDE
             move, forearm = lay()
+        if forearm == np.inf:
+            raise ValueError(f"pose '{name}': no room for a hand anywhere along {spec['ik'][ends[0]]['on']}")
         poses[name] = spec
         report[name] = [round(slid, 3), round(move, 4)]
         _replace_clip(root, pose_clips(skeleton, {name: spec})[0])

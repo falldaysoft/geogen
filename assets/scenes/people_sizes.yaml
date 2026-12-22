@@ -1,0 +1,86 @@
+# One woman at every bust size, then the largest in each cut of top and dress: how clothes take the extremes.
+name: people_sizes
+
+slots:
+  b0: { position: [-49.5, 0, 0], facing: south }
+  b1: { position: [-40.5, 0, 0], facing: south }
+  b2: { position: [-31.5, 0, 0], facing: south }
+  b3: { position: [-22.5, 0, 0], facing: south }
+  vneck: { position: [-13.5, 0, 0], facing: south }
+  cami: { position: [-4.5, 0, 0], facing: south }
+  crop: { position: [4.5, 0, 0], facing: south }
+  strapless: { position: [13.5, 0, 0], facing: south }
+  gown: { position: [22.5, 0, 0], facing: south }
+  sun: { position: [31.5, 0, 0], facing: south }
+  b0_rug: { position: [-49.5, -0.012, 0] }
+  b1_rug: { position: [-40.5, -0.012, 0] }
+  b2_rug: { position: [-31.5, -0.012, 0] }
+  b3_rug: { position: [-22.5, -0.012, 0] }
+  vneck_rug: { position: [-13.5, -0.012, 0] }
+  cami_rug: { position: [-4.5, -0.012, 0] }
+  crop_rug: { position: [4.5, -0.012, 0] }
+  strapless_rug: { position: [13.5, -0.012, 0] }
+  gown_rug: { position: [22.5, -0.012, 0] }
+  sun_rug: { position: [31.5, -0.012, 0] }
+
+place:
+  b0_rug: { asset: rug.yaml, slot: b0_rug, params: { width: 1.9, depth: 1.5 } }
+  b1_rug: { asset: rug.yaml, slot: b1_rug, params: { width: 1.9, depth: 1.5 } }
+  b2_rug: { asset: rug.yaml, slot: b2_rug, params: { width: 1.9, depth: 1.5 } }
+  b3_rug: { asset: rug.yaml, slot: b3_rug, params: { width: 1.9, depth: 1.5 } }
+  vneck_rug: { asset: rug.yaml, slot: vneck_rug, params: { width: 1.9, depth: 1.5 } }
+  cami_rug: { asset: rug.yaml, slot: cami_rug, params: { width: 1.9, depth: 1.5 } }
+  crop_rug: { asset: rug.yaml, slot: crop_rug, params: { width: 1.9, depth: 1.5 } }
+  strapless_rug: { asset: rug.yaml, slot: strapless_rug, params: { width: 1.9, depth: 1.5 } }
+  gown_rug: { asset: rug.yaml, slot: gown_rug, params: { width: 1.9, depth: 1.5 } }
+  sun_rug: { asset: rug.yaml, slot: sun_rug, params: { width: 1.9, depth: 1.5 } }
+  b0:
+    asset: characters/humanoid.yaml
+    slot: b0
+    params: { preset: [feminine], hair_style: bob, hair_color: brown, skin_tone: 0.2, outfit: jeans_tee, top_color: red,
+              bottom_color: denim, shoe_color: white, expression: happy, bust: 0 }
+  b1:
+    asset: characters/humanoid.yaml
+    slot: b1
+    params: { preset: [feminine], hair_style: bob, hair_color: brown, skin_tone: 0.2, outfit: jeans_tee, top_color: red,
+              bottom_color: denim, shoe_color: white, expression: happy, bust: 1 }
+  b2:
+    asset: characters/humanoid.yaml
+    slot: b2
+    params: { preset: [feminine], hair_style: bob, hair_color: brown, skin_tone: 0.2, outfit: jeans_tee, top_color: red,
+              bottom_color: denim, shoe_color: white, expression: happy, bust: 2 }
+  b3:
+    asset: characters/humanoid.yaml
+    slot: b3
+    params: { preset: [feminine], hair_style: bob, hair_color: brown, skin_tone: 0.2, outfit: jeans_tee, top_color: red,
+              bottom_color: denim, shoe_color: white, expression: happy, bust: 2.5 }
+  vneck:
+    asset: characters/humanoid.yaml
+    slot: vneck
+    params: { preset: [feminine], hair_style: bob, hair_color: brown, skin_tone: 0.2, outfit: v_neck_jeans, top_color: navy,
+              bottom_color: denim, shoe_color: white, expression: happy, bust: 2.5, top_fabric: print_stripes }
+  cami:
+    asset: characters/humanoid.yaml
+    slot: cami
+    params: { preset: [feminine], hair_style: bob, hair_color: brown, skin_tone: 0.2, outfit: cami_jeans, top_color: white,
+              bottom_color: denim, shoe_color: white, expression: happy, bust: 2.5 }
+  crop:
+    asset: characters/humanoid.yaml
+    slot: crop
+    params: { preset: [feminine], hair_style: bob, hair_color: brown, skin_tone: 0.2, outfit: crop_jeans, top_color: teal,
+              bottom_color: denim, shoe_color: white, expression: happy, bust: 2.5 }
+  strapless:
+    asset: characters/humanoid.yaml
+    slot: strapless
+    params: { preset: [feminine], hair_style: bob, hair_color: brown, skin_tone: 0.2, outfit: strapless_dress, top_color: red,
+              bottom_color: denim, shoe_color: white, expression: happy, bust: 2.5, top_fabric: print_floral }
+  gown:
+    asset: characters/humanoid.yaml
+    slot: gown
+    params: { preset: [feminine], hair_style: bob, hair_color: brown, skin_tone: 0.2, outfit: evening_gown, top_color: sky,
+              bottom_color: denim, shoe_color: white, expression: happy, bust: 2.5 }
+  sun:
+    asset: characters/humanoid.yaml
+    slot: sun
+    params: { preset: [feminine], hair_style: bob, hair_color: brown, skin_tone: 0.2, outfit: sundress, top_color: mustard,
+              bottom_color: denim, shoe_color: white, expression: happy, bust: 2.5, top_fabric: print_gingham }

@@ -8,6 +8,7 @@ params:
             weights: [4, 2, 3, 1, 1, 1] }
   hair_style: { choice: [crop, buzz, afro, long, none, pixie], weights: [5, 3, 1, 1, 1, 1] }
   hair_color: { choice: [black, dark_brown, brown, blonde, light_blonde, red], weights: [3, 4, 3, 2, 1, 1] }
+  top_fabric: { choice: [none, print_stripes, print_stripes_tonal, print_plaid, print_plaid_green], weights: [7, 1, 2, 1, 1] }
   outfit: { choice: [jeans_tee, casual, shorts_tee, smart], weights: [4, 3, 1, 1] }
   # Face (generators/head.py, textures/character.py): spread round the masculine preset's shape.
   nose: { normal: [1.15, 0.12], clamp: [0.9, 1.45] }

@@ -30,6 +30,8 @@ from pathlib import Path
 import numpy as np
 
 from .. import roots
+from ..core.mesh import Mesh
+from ..core.meshops import boundary_loops, position_ids
 from ..core.node import SceneNode
 from ..core.transform import Transform
 from .qa import Issue, _solid
@@ -434,6 +436,33 @@ def _pose_clashes(scene, spots, meshes, body, loader, assets_dir) -> list[Issue]
     return issues
 
 
+def _layered_solid(v: np.ndarray, f: np.ndarray):
+    """The solid of a person: skin, face and each garment are sheets of their own (open at necks,
+    cuffs and hems), so each is closed with a fan across its openings and they are joined. None if
+    there is nothing solid in it."""
+    import manifold3d
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+
+    ids = position_ids(v, 1e-6)
+    first = np.unique(ids, return_index=True)[1]
+    f = first[ids][f]
+    f = f[(f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 2] != f[:, 0])]
+    e = np.concatenate([f[:, :2], f[:, 1:]])
+    part = connected_components(coo_matrix((np.ones(len(e)), e.T), shape=(len(v), len(v))), directed=False)[1][f[:, 0]]
+    solids = []
+    for k in np.unique(part):
+        faces, points = f[part == k], v
+        for loop in boundary_loops(faces):
+            faces = np.vstack([faces, np.column_stack([loop[:, 1], loop[:, 0], np.full(len(loop), len(points))])])
+            points = np.vstack([points, v[np.unique(loop)].mean(axis=0)])
+        used, faces = np.unique(faces, return_inverse=True)
+        man = _solid(points[used], faces.reshape(-1, 3))
+        if man is not None:
+            solids.append(man)
+    return manifold3d.Manifold.batch_boolean(solids, manifold3d.OpType.Add) if solids else None
+
+
 def _clash_one(spot: Spot, body_node: SceneNode, meshes, floors) -> list[Issue]:
     issues = []
     from ..generators.humanoid import closed_body
@@ -443,8 +472,11 @@ def _clash_one(spot: Spot, body_node: SceneNode, meshes, floors) -> list[Issue]:
     if skin is None:
         return []
     mesh = skin.world_mesh()          # posed, in the actor's (scene) frame
+    face = next((n for n in actor.iter_nodes() if n.name == "face" and n.skin is not None), None)
+    if face is not None:
+        mesh = Mesh.merge([mesh, face.world_mesh()])
     v = mesh.vertices
-    body_man = _solid(v, mesh.faces)
+    body_man = _layered_solid(v, mesh.faces)
     if body_man is None:
         return []
     floor = floors.y(spot.approach[0], spot.approach[2], spot.approach[1] + 1.0)

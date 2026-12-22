@@ -1,0 +1,12 @@
+# What everyone has on under their clothes.
+kind: garment
+name: underwear
+type: tight
+part: bottom
+material: cloth
+layer: 1
+thickness: 0.004
+cover:
+  torso: [[Hips, -2.0], [UpperChest, 0.6]]
+  leg: [[LeftUpperLeg, -1.0], [LeftUpperLeg, 0.25]]
+fit: { stiff: 0.8, neckline: { width: 0.09, drop: 0.09, back: 0.05 }, armhole: 0.08 }

@@ -77,3 +77,13 @@ def test_stage_actors_poses_one_body_per_affordance(loader, body):
     # Seated: the hips sit near the seat height, not standing height.
     hips = actors[0].find("Hips")
     assert hips is not None and hips.world_transform()[1, 3] < 0.75
+
+
+def test_a_dressed_body_is_a_solid_for_the_clash_check(body):
+    """Skin, face and clothes are open sheets: were they not closed, the check would find nothing, silently."""
+    from geogen.generators.humanoid import closed_body
+    from geogen.layout.affordance_qa import _layered_solid
+
+    mesh = closed_body(body).world_mesh()
+    solid = _layered_solid(mesh.vertices, mesh.faces)
+    assert solid is not None and 0.03 < solid.volume() < 0.12       # m³: a person less the head

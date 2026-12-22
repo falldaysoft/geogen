@@ -8,6 +8,7 @@ params:
   belly: { random: [0.3, 0.8] }
   hair_style: { choice: [crop, buzz, none], weights: [3, 2, 3] }
   hair_color: { choice: [grey, white, dark_brown], weights: [5, 3, 1] }
+  top_fabric: { choice: [none, print_plaid, print_plaid_green, knit, print_stripes_tonal], weights: [5, 1, 1, 2, 1] }
   outfit: { choice: [casual, smart, jeans_tee], weights: [4, 3, 1] }
   top_color: { choice: [cream, sky, grey, navy, olive, burgundy, green, brown] }
   bottom_color: { choice: [tan, charcoal, grey, brown, navy] }

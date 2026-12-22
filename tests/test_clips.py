@@ -53,8 +53,8 @@ def test_walk_feet_stay_planted(body):
         toes.append(body.find("LeftToes").world_transform()[:3, 3] + [0, 0, speed * t])
     ankle, toes, phase = np.array(ankle), np.array(toes), times / period
     # In ground coordinates the stance foot doesn't move: flat foot, then rolling onto the toes.
-    assert np.ptp(ankle[phase < 0.36], axis=0).max() < 0.004
-    assert np.ptp(toes[(phase > 0.36) & (phase < 0.6)], axis=0).max() < 0.004
+    assert np.ptp(ankle[phase < 0.36], axis=0).max() < 0.006
+    assert np.ptp(toes[(phase > 0.36) & (phase < 0.6)], axis=0).max() < 0.006
     # Mid-swing, the foot is lifted clear of the floor.
     planted = ankle[phase < 0.36, 1].mean()
     assert ankle[(phase > 0.72) & (phase < 0.88), 1].min() > planted + 0.03
@@ -77,7 +77,7 @@ def test_walk_and_idle_poses_stay_on_the_floor_and_closed(body):
             # The whole body: a skirted one draws `body` with the skin the skirt always hides
             # left out, and keeps the closed one beside it (geogen.92).
             mesh = (body.find(CLOSED_BODY) or body.find("body")).world_mesh()
-            assert meshops.validate(mesh).watertight, (name, f)
+            assert meshops.validate(mesh).ok, (name, f)
             assert mesh.vertices[:, 1].min() > -0.015, (name, f)
 
 

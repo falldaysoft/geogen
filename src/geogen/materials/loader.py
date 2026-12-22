@@ -13,6 +13,7 @@ from ..textures.brick import BrickTextureGenerator
 from ..textures.concrete import ConcreteTextureGenerator
 from ..textures.dirt import DirtTextureGenerator
 from ..textures.floor import HardwoodFloorTextureGenerator, CarpetTextureGenerator
+from ..textures.garment import GarmentTextureGenerator
 from ..textures.grass import GrassTextureGenerator
 from ..textures.interior import (
     CutPileCarpetTextureGenerator,
@@ -45,6 +46,7 @@ TEXTURE_GENERATORS = {
     "concrete": ConcreteTextureGenerator,
     "roof": RoofTextureGenerator,
     "fabric": FabricTextureGenerator,
+    "garment": GarmentTextureGenerator,
     "cut_pile_carpet": CutPileCarpetTextureGenerator,
     "tile": TileTextureGenerator,
     "marble": MarbleTextureGenerator,

@@ -1,0 +1,27 @@
+# The weight on the left leg, that hip out, the right knee loose. An idle: held for `duration`.
+kind: motion
+name: stand_easy
+category: idle
+summary: The weight on the left leg, that hip out, the right knee loose.
+params:
+  duration: { default: 3 }
+holds:
+  require: [hips, legs]
+  claim: [spine]
+initial: on
+beats:
+  on:
+    hips: ["{0.032 * height}", "{-0.006 * height}", 0]
+    bones: { Hips: [0, -5, 5], Spine: [0, 3, -5], Chest: [0, 3, -4], Neck: [0, 0, 2] }
+    ik:
+      LeftFoot: { target: ["{hip_width * 0.34}", "{height * 0.045}", 0], flat: true }
+      RightFoot: { target: ["{-hip_width * 0.72}", "{height * 0.045}", "{height * 0.075}"], pole: [-0.35, 0, 1], flat: true }
+    over: 0.8
+    after: duration
+    interrupt: yield
+    exit: down
+    then: down
+  down:
+    over: 0.7
+    interrupt: drop
+    then: done

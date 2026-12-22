@@ -4,6 +4,8 @@ version: 1
 extends: adult.yaml
 tags: [character.woman, character.older]
 params:
+  top_fabric: { choice: [none, print_floral, print_floral_light, print_stripes_tonal, knit], weights: [6, 2, 2, 1, 1] }
+  bust: { normal: [1.1, 0.4], clamp: [0.3, 2.0] }
   preset: { choice: [[feminine], [feminine, heavy], [feminine, petite], [feminine, curvy]], weights: [3, 2, 2, 1] }
   belly: { random: [0.2, 0.6] }
   hair_style: { choice: [bob, pixie, bun, long], weights: [3, 3, 2, 1] }

@@ -1,0 +1,18 @@
+# Chunky jumper knit: columns of stitches, tinted by vertex colour.
+name: knit
+texture:
+  type: garment
+  params:
+    tile: 0.5
+    seed: 5
+    knit: chunky
+    yarn: 0.0095
+    relief: 1.8
+    creases: 0.6
+size: [1024, 1024]
+tile_size: 0.5
+pbr:
+  roughness: 1.0
+  metallic: 0.0
+  normal_strength: 1.0
+  ao_strength: 0.0

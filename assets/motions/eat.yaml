@@ -19,7 +19,7 @@ initial: ready
 beats:
   ready:                                   # the hand over the plate, near side
     ik:
-      RightHand: { target: food.center, offset: [-0.04, 0.09, 0.14], grip: pinch, pole: [-0.4, -1, 0] }
+      RightHand: { target: food.center, offset: [-0.04, 0.09, 0.14], grip: pinch, pole: [-0.7, -1, 0] }
     look: food.center
     interrupt: yield
     exit: rest
@@ -27,7 +27,7 @@ beats:
     then: scoop
   scoop:                                   # down to the food
     ik:
-      RightHand: { target: food.center, offset: [-0.02, 0.05, 0.1], grip: pinch, pole: [-0.4, -1, 0] }
+      RightHand: { target: food.center, offset: [-0.02, 0.05, 0.1], grip: pinch, pole: [-0.7, -1, 0] }
     look: food.center
     over: 0.5
     interrupt: yield
@@ -36,7 +36,7 @@ beats:
     then: bite
   bite:                                    # up to the mouth
     ik:
-      RightHand: { target: self.Head, offset: [-0.02, -0.07, 0.13], grip: pinch, pole: [-0.4, -1, 0] }
+      RightHand: { target: self.Head, offset: [-0.02, -0.07, 0.13], grip: pinch, pole: [-0.7, -1, 0] }
     over: 0.7
     emit: bite
     interrupt: finish                      # the bite is taken, then the hand goes down
@@ -45,7 +45,7 @@ beats:
     then: chew
   chew:                                    # the hand back down over the plate while chewing
     ik:
-      RightHand: { target: food.center, offset: [-0.04, 0.09, 0.14], grip: pinch, pole: [-0.4, -1, 0] }
+      RightHand: { target: food.center, offset: [-0.04, 0.09, 0.14], grip: pinch, pole: [-0.7, -1, 0] }
     look: food.center
     over: 0.6
     after: 0.5

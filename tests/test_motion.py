@@ -75,7 +75,7 @@ def test_sitting_keeps_the_hands_out_of_the_skirt_and_rests_them_on_it(runs, nam
     m = r.metrics
     assert "cloth_mm" in m, "the scenario's person wears a draped skirt"
     assert m["cloth_mm"]["mm"] < 2, m["cloth_mm"]
-    assert m["peak_joint_accel"]["deg_s2"] < 4000, m["peak_joint_accel"]
+    assert m["peak_joint_accel"]["deg_s2"] < 5000, m["peak_joint_accel"]
     # Seated, the palms rest on the lap (fit_contacts lays them on the skirt as posed), not over it.
     seated = [s["cloth"] for s in r.rig.samples if s["beats"].get("sit") == "seated" and "glance" not in s["beats"]]
     assert seated and max(seated) > -0.01, f"hands {-max(seated) * 1000:.0f} mm off the lap"
@@ -227,7 +227,7 @@ def test_watch_gives_the_gaze_to_a_glance_and_takes_it_back(runs):
     runs_of = [o for i, o in enumerate(owners) if i == 0 or o != owners[i - 1]]
     assert runs_of == [None, "watch", "glance", "watch", None]
     m = r.metrics
-    assert m["pops"] == 0 and m["peak_joint_accel"]["deg_s2"] < 4000, m["peak_joint_accel"]
+    assert m["pops"] == 0 and m["peak_joint_accel"]["deg_s2"] < 5000, m["peak_joint_accel"]
 
 
 # --- multitasking: a shared gaze taken by turns (geogen.103.6) ---

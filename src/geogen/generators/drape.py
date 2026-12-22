@@ -56,7 +56,7 @@ SLAB = 0.05               # m either side of a ring's plane that it answers for
 REACH = 1.8               # body further than this many ring radii from a ring's centre is not its business
 MAX_MORPHS = 8
 HIDE_DEPTH = 0.008        # m inside the cloth, in every frame, before a body vertex counts as hidden by it
-HIDE_END = 0.04           # m a hidden vertex keeps from the shell's ends (nothing near the hem's opening goes)
+HIDE_END = 0.14           # m a hidden vertex keeps from the shell's ends (a low view into the hem finds legs there)
 MORPH = "drape_{}"
 MAX_OWN = 3               # static poses that may have a target of their own (the rest share the clips')
 OWN_TARGET = 0.004        # m: a static pose this far from what the targets so far give gets its own
@@ -397,6 +397,9 @@ class Draper:
         rest_shell = _skinned(_named(rest, "clothes"))[0]
         names = [j.name for j in clothes.skin.joints]
         thigh = np.where(np.isin(names, LEGS)[clothes.mesh.joints], clothes.mesh.weights, 0.0).sum(axis=1)
+        # A waist up on the spine bends with the torso; the drape is for what hangs from the pelvis.
+        on_legs = np.where(np.isin(names, ["Hips", *LEGS])[clothes.mesh.joints], clothes.mesh.weights, 0.0).sum(axis=1)
+        self.hangs = smoothstep((on_legs - 0.4) / 0.5)
         for grid in self.grids:
             prepare(grid, rest_shell, tuple(body_rest[f] for f in self.faces), thigh)
 
@@ -417,7 +420,7 @@ class Draper:
         out = shell.copy()
         for grid in self.grids:
             mine = grid.follow >= 0
-            out[mine] = drape_frame(grid, shell, tris, seat=under)[mine]
+            out[mine] += (drape_frame(grid, shell, tris, seat=under)[mine] - shell[mine]) * self.hangs[mine, None]
         return shell, out, blended, body
 
     def depth(self, draped: np.ndarray, body: np.ndarray) -> tuple[np.ndarray, np.ndarray]:

@@ -1,0 +1,6 @@
+# The weight on the right leg, that hip out, the left knee loose: `stand_easy` the other way round.
+kind: motion
+extends: stand_easy
+name: stand_easy_right
+summary: The weight on the right leg, that hip out, the left knee loose.
+mirror: true

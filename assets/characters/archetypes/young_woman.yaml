@@ -8,7 +8,14 @@ params:
             weights: [4, 3, 2, 2, 1, 1] }
   hair_style: { choice: [long, bob, ponytail, bun, pixie, afro], weights: [4, 2, 3, 2, 1, 1] }
   hair_color: { choice: [black, dark_brown, brown, auburn, blonde, light_blonde, red], weights: [3, 4, 3, 1, 2, 1, 1] }
-  outfit: { choice: [casual_f, jeans_tee, dress, skirt_sweater, casual, shorts_tee], weights: [3, 3, 2, 2, 2, 1] }
+  outfit: { choice: [casual_f, jeans_tee, dress, skirt_sweater, casual, shorts_tee, sundress, skirt_tank, tank_jeans, v_neck_jeans, v_neck_skirt,
+                      crop_jeans, crop_shorts, crop_skirt, cami_shorts, cami_jeans, slip_dress, strapless_dress],
+            weights: [2, 3, 1, 2, 2, 1, 2, 2, 2, 3, 2, 2, 1, 1, 1, 2, 1, 1] }
+  bust: { normal: [0.95, 0.45], clamp: [0.1, 2.0] }
+  expression: { choice: [neutral, happy, coy, thoughtful, smug], weights: [5, 3, 1, 1, 1] }
+  top_fabric: { choice: [none, print_stripes, print_stripes_tonal, print_floral, print_floral_light, print_gingham, print_dots, print_leopard],
+                weights: [12, 2, 2, 2, 2, 1, 1, 1] }
+  bottom_fabric: { choice: [none, print_plaid, print_floral, print_gingham], weights: [12, 1, 1, 1] }
   blush: { random: [0.15, 0.45] }
   lip_strength: { random: [0.4, 0.9] }
   # Face (generators/head.py, textures/character.py): spread round the feminine preset's shape.

@@ -1,0 +1,13 @@
+# Light sleeveless top on thin straps, scooped low front and back.
+kind: garment
+name: camisole
+type: tight
+part: top
+material: rib_knit
+layer: 2
+thickness: 0.004
+ease: 0.1
+cover:
+  leg: [[LeftUpperLeg, -1.0], { level: torso }]
+  torso: [[Hips, 0.35], [UpperChest, 0.85]]
+fit: { stiff: 0.45, hang: 0.35, loose: 0.002, hem: -0.02, armhole: 0.068, neckline: { width: 0.092, drop: 0.13, back: 0.11 } }

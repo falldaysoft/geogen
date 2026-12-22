@@ -37,8 +37,8 @@ def test_outfits_build_clean_meshes(loader, outfit):
     np.testing.assert_allclose(mesh.weights.sum(axis=1), 1.0)
     materials = {m.name for n in body.iter_nodes() if n.mesh is not None
                  for m in (n.mesh.materials or [n.mesh.material])}
-    assert len(materials) <= 6                      # skin, face, hair + at most three fabrics
-    assert body.meta["humanoid"]["triangles"] <= 8300      # a skirt is ~1.1k: rings close enough to drape; the head ~1.3k, hands ~1.8k, long hair ~1.3k
+    assert len(materials) <= 8                      # skin, eyes, the face's plain colours, hair + at most three fabrics and a lining
+    assert body.meta["humanoid"]["triangles"] <= 23000     # the face ~6.7k, skin and clothes ~8k, hair up to ~7k, a skirt ~1.8k
     clothes = body.find("clothes")
     if outfit in ("dress", "skirt_sweater", "casual_f"):
         assert clothes is not None and meshops.validate(clothes.mesh).watertight
@@ -51,10 +51,17 @@ def test_garment_colours_are_per_slot_vertex_colours(loader):
                                          "skin_tone": 0.5})
     mesh = body.find("body").mesh
     names = [m.name for m in mesh.materials]
-    assert names[:4] == ["skin", "cloth", "denim", "leather"]
-    for slot, rgb in ((1, (0.72, 0.15, 0.15)), (2, (0.3, 0.42, 0.62))):
-        verts = np.unique(mesh.faces[mesh.face_materials == slot])
-        np.testing.assert_allclose(mesh.colors[verts, :3], np.tile(rgb, (len(verts), 1)))
+    assert set(names) >= {"skin", "cloth", "denim", "leather"}
+    for fabric, rgb in (("cloth", (0.72, 0.15, 0.15)), ("denim", (0.3, 0.42, 0.62))):
+        verts = np.unique(mesh.faces[mesh.face_materials == names.index(fabric)])
+        shade = mesh.colors[verts, :3] / rgb                    # (one shade darker along a hem's stitching)
+        if fabric == "denim":                                   # (worn paler down the thighs, never darker)
+            assert (mesh.colors[verts, :3] <= 1.0).all() and shade.min() > 0.8
+            worn = np.ptp(shade, axis=1) > 1e-6
+            assert 0.05 < worn.mean() < 0.6
+            shade = shade[~worn]
+        np.testing.assert_allclose(shade, shade[:, :1] * np.ones(3), atol=1e-6)
+        assert shade.min() > 0.8 and shade.max() < 1.0 + 1e-5
     # Garments sit proud of the skin they cover.
     bare = loader.load(HUMANOID, params={"outfit": "none"}).find("body").mesh
     chest = lambda m: np.ptp(m.vertices[np.abs(m.vertices[:, 1] - 1.2) < 0.01][:, 2])

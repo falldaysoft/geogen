@@ -1,18 +1,15 @@
-# Garment jersey/cotton: a fine light weave, tinted per garment by vertex colours.
+# Garment jersey: fine knit columns and the soft creases of worn cloth, tinted per garment by vertex colours.
 name: cloth
 texture:
-  type: fabric
+  type: garment
   params:
-    base_color: [236, 234, 230]
-    threads: 64
-    weave: plain
-    thread_contrast: 0.22
-    slub: 0.2
-    seed: 17
-size: [256, 256]
-tile_size: 0.06
+    tile: 0.5
+    seed: 5
+    knit: jersey
+size: [1024, 1024]
+tile_size: 0.5
 pbr:
-  roughness: 0.92
+  roughness: 1.0
   metallic: 0.0
-  normal_strength: 0.15
-  ao_strength: 0.8
+  normal_strength: 1.0
+  ao_strength: 0.0

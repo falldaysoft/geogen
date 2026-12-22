@@ -8,6 +8,12 @@ The code is in `src/geogen/generators/` (`humanoid.py`, `ringloft.py`, `drape.py
 `assets/clothing/*.yaml`, the outfits in `assets/characters/humanoid.yaml`, and the measurements
 in `src/geogen/clipping.py`.
 
+**People are now built on the slider body (geogen.118, `docs/dev/characters.md` "People").** Their
+tight garments are cloth cut from the body's surface and shaped by `fit:` (`generators/fitted.py`),
+not `ringloft.Span`s; what is said below of spans, `ease` and the waist's `lap_waist` holds for
+ring-lofted bodies only. Loose garments, the drape, the arms and the measuring are shared. Skirts and
+dresses start at the narrow of the waist, up on the spine, and there take the body's own weights.
+
 ## Where it stands
 
 | Part of the 11.5.5 proposal | State |
@@ -265,7 +271,7 @@ While `drape.fit` drapes each static pose and sampled clip frame it also measure
 body vertex the drape reads (the pelvis, thighs and knees), how deep inside the draped shell it
 is, through the shell's rings as `arms._Tube` probes them. A vertex is hidden when it is at
 least `HIDE_DEPTH` (8 mm, plus the most the baked targets are off by anywhere) inside the cloth
-in every frame and `HIDE_END` (4 cm) from the shell's two ends, so nothing near the hem's
+in every frame and `HIDE_END` (14 cm) from the shell's two ends, so nothing near the hem's
 opening goes. A body face all of whose vertices are hidden is left out of the drawn `body`
 (about 370 to 400 triangles on a skirted build; the heavy build keeps nearly all of them, since
 its belly comes near the cloth seated). The vertices stay, so `meta.humanoid.garments` and the
@@ -279,8 +285,9 @@ skinned node, `body_closed`, hidden and marked `build_only` in its meta: renders
 `iter_meshes` skip it (hidden), the export leaves it out entirely (`build_only`, listed in
 `extras.BUILD_ONLY`), and `humanoid.closed_body(root)` is what those four read, falling back to
 `body` when there is none (no loose garment, or nothing hidden). The clipping QA's `shell_poke`
-still checks every covered vertex, hidden ones included, so a dropped face that came to show
-would fail `test_nothing_pokes_through_a_skirt_in_any_pose_or_clip`.
+checks the drawn vertices only: skin under a top, and a top's tucked hem, are left out by where they
+lie and may fold out through the waist unseen. That what the skirt hides stays inside the cloth is
+`test_faces_the_skirt_always_hides_are_left_out`.
 
 ## What is open
 

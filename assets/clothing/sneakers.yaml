@@ -3,9 +3,10 @@ name: sneakers
 type: tight
 part: shoes
 material: leather
-layer: 3
-thickness: 0.011
+layer: 0
+thickness: 0.008
 cover:
   foot: [[LeftFoot, -2.0], [LeftToes, 2.0]]
   leg: [[LeftLowerLeg, 0.9], [LeftLowerLeg, 1.0]]
 sole: { height: 0.02, color: white }          # a thick rubber sole, proud of the shoe
+fit: { stiff: 1.2, topline: { heel: 0.085, side: 0.07, toe: 0.12 } }

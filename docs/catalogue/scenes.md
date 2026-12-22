@@ -42,6 +42,8 @@ Composed scenes: view one with `python -m geogen.main -s NAME`, nest one with `s
 | [motion_test](#motion_test) | Motions in the runtime (geogen.103.12): two people on rugs for motion files (assets/motions/) run by the runtime's motion rig: `motion.start` through the control API, or `--motion` at launch. | test |
 | [park](#park) | The park showcase: a railed park entered by a gate at the south end. | showcase |
 | [people_gallery](#people_gallery) | A row of humanoid variants for review: body types stacked on the gender presets (params: {preset: [feminine, curvy]}), proportions, hair styles and colours, skin tones and outfits. |  |
+| [people_poses](#people_poses) | People being themselves: a build, an outfit and an expression each, for looking at together. |  |
+| [people_sizes](#people_sizes) | One woman at every bust size, then the largest in each cut of top and dress: how clothes take the extremes. |  |
 | [plot_test](#plot_test) | Review scene for the farm plot: in front, an empty plot to plant by dropping a packet of seeds on it, and a seed machine (free) to get one from; behind, plots showing every stage (wheat, carrots and pumpkins by row; planted, sprouting and grown by column). | test |
 | [portraits](#portraits) | Heads for face review: presets, ages, skin tones, eye colours and every common hair style side by side, close enough to frame together. |  |
 | [quest_yard](#quest_yard) | A plaza for trying quests and the quest HUD (docs/quests.md). | showcase |
@@ -636,6 +638,27 @@ colours, skin tones and outfits. The cottage places it on the front lawn; faces 
 **Places**: `petite_bob: {asset: characters/humanoid.yaml}`; `slim_ponytail: {asset: characters/humanoid.yaml}`; `curvy_long: {asset: characters/humanoid.yaml}`; `tall_bun: {asset: characters/humanoid.yaml}`; `heavy_crop_f: {asset: characters/humanoid.yaml}`; `lanky_buzz: {asset: characters/humanoid.yaml}`; `athletic_crop: {asset: characters/humanoid.yaml}`; `stocky_bald: {asset: characters/humanoid.yaml}`; `heavy_grey: {asset: characters/humanoid.yaml}`; `tall_long_m: {asset: characters/humanoid.yaml}`; `hourglass: {asset: characters/humanoid.yaml}`
 
 **Slots**: athletic_crop, curvy_long, heavy_crop_f, heavy_grey, hourglass, lanky_buzz, petite_bob, slim_ponytail, stocky_bald, tall_bun, tall_long_m
+
+## people_poses
+
+`scene: scenes/people_poses.yaml` · [source](../../assets/scenes/people_poses.yaml)
+
+People being themselves: a build, an outfit and an expression each, for looking at together. Their
+poses are motions, started in the runtime (motion.start: stand_easy with hand_on_hip, wave, ...).
+
+**Places**: `mia_rug: {asset: rug.yaml}`; `zoe_rug: {asset: rug.yaml}`; `ana_rug: {asset: rug.yaml}`; `leo_rug: {asset: rug.yaml}`; `ivy_rug: {asset: rug.yaml}`; `ada_rug: {asset: rug.yaml}`; `sam_rug: {asset: rug.yaml}`; `eve_rug: {asset: rug.yaml}`; `noa_rug: {asset: rug.yaml}`; `rui_rug: {asset: rug.yaml}`; `joe_rug: {asset: rug.yaml}`; `kim_rug: {asset: rug.yaml}`; `mia: {asset: characters/humanoid.yaml}`; `zoe: {asset: characters/humanoid.yaml}`; `ana: {asset: characters/humanoid.yaml}`; `leo: {asset: characters/humanoid.yaml}`; `ivy: {asset: characters/humanoid.yaml}`; `ada: {asset: characters/humanoid.yaml}`; `sam: {asset: characters/humanoid.yaml}`; `eve: {asset: characters/humanoid.yaml}`; `noa: {asset: characters/humanoid.yaml}`; `rui: {asset: characters/humanoid.yaml}`; `joe: {asset: characters/humanoid.yaml}`; `kim: {asset: characters/humanoid.yaml}`
+
+**Slots**: ada, ada_rug, ana, ana_rug, eve, eve_rug, ivy, ivy_rug, joe, joe_rug, kim, kim_rug, leo, leo_rug, mia, mia_rug, noa, noa_rug, rui, rui_rug, sam, sam_rug, zoe, zoe_rug
+
+## people_sizes
+
+`scene: scenes/people_sizes.yaml` · [source](../../assets/scenes/people_sizes.yaml)
+
+One woman at every bust size, then the largest in each cut of top and dress: how clothes take the extremes.
+
+**Places**: `b0_rug: {asset: rug.yaml}`; `b1_rug: {asset: rug.yaml}`; `b2_rug: {asset: rug.yaml}`; `b3_rug: {asset: rug.yaml}`; `vneck_rug: {asset: rug.yaml}`; `cami_rug: {asset: rug.yaml}`; `crop_rug: {asset: rug.yaml}`; `strapless_rug: {asset: rug.yaml}`; `gown_rug: {asset: rug.yaml}`; `sun_rug: {asset: rug.yaml}`; `b0: {asset: characters/humanoid.yaml}`; `b1: {asset: characters/humanoid.yaml}`; `b2: {asset: characters/humanoid.yaml}`; `b3: {asset: characters/humanoid.yaml}`; `vneck: {asset: characters/humanoid.yaml}`; `cami: {asset: characters/humanoid.yaml}`; `crop: {asset: characters/humanoid.yaml}`; `strapless: {asset: characters/humanoid.yaml}`; `gown: {asset: characters/humanoid.yaml}`; `sun: {asset: characters/humanoid.yaml}`
+
+**Slots**: b0, b0_rug, b1, b1_rug, b2, b2_rug, b3, b3_rug, cami, cami_rug, crop, crop_rug, gown, gown_rug, strapless, strapless_rug, sun, sun_rug, vneck, vneck_rug
 
 ## plot_test
 

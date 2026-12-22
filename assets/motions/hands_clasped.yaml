@@ -1,0 +1,26 @@
+# The hands held together in front. An idle: held for `duration`.
+kind: motion
+name: hands_clasped
+category: idle
+summary: The hands held together in front.
+params:
+  duration: { default: 3 }
+holds:
+  claim: [left_hand, right_hand]
+initial: on
+beats:
+  on:
+    ik:
+      LeftHand: { target: ["{height * 0.03}", "{height * 0.525}", "{height * 0.105}"], pole: [1, -0.2, -0.4], grip: relaxed,
+                  fingers: [-0.8, -0.6, 0.1], palm: [0, 0, -1] }
+      RightHand: { target: ["{-height * 0.03}", "{height * 0.52}", "{height * 0.125}"], pole: [-1, -0.2, -0.4], grip: relaxed,
+                   fingers: [0.8, -0.6, 0.1], palm: [0, 0, -1] }
+    over: 0.8
+    after: duration
+    interrupt: yield
+    exit: down
+    then: down
+  down:
+    over: 0.7
+    interrupt: drop
+    then: done

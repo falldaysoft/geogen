@@ -49,9 +49,12 @@ _DENSE = np.array([[i, j, 6 - i - j] for i in range(7) for j in range(7 - i)]) /
 class _Surface:
     """What the arms keep out of, as triangles of a skinned mesh: its topology, worked out once.
     ``at(vertices)`` is the surface in a pose. ``neutral`` faces are along an open edge that is
-    left open (an armpit); ``fans`` are openings to close, each with a fan from its middle."""
+    left open (an armpit); ``fans`` are openings to close, each with a fan from its middle.
+    ``lids`` are openings closed only to ask what is inside (a layer of clothes over the skin ends
+    in the middle of the body: its lid is no surface to be near)."""
 
-    def __init__(self, faces: np.ndarray, rest: np.ndarray, neutral: np.ndarray | None = None, fans=()) -> None:
+    def __init__(self, faces: np.ndarray, rest: np.ndarray, neutral: np.ndarray | None = None, fans=(), lids=()) -> None:
+        self.lids = lids
         self.loops = [loop for _, _, loop in fans]
         self.closed = bool(fans)                               # (a shell with its openings capped)
         caps = [np.stack([b, a, np.full(len(a), len(rest) + i)], axis=1) for i, (a, b, _) in enumerate(fans)]
@@ -68,12 +71,15 @@ class _Surface:
             for v in corners:
                 at.setdefault(v, []).append(f)
         near = [sorted({g for v in corners for g in at[v]}) for corners in same.tolist()]
-        self.near = np.array([n + [n[0]] * (max(map(len, near)) - len(n)) for n in near])
+        most = max(map(len, near))
+        self.near = np.array([n + [n[0]] * (most - len(n)) for n in near])
 
     def at(self, vertices: np.ndarray) -> _Obstacle:
         if self.loops:
             vertices = np.concatenate([vertices, [vertices[loop].mean(axis=0) for loop in self.loops]])
-        return _Obstacle(self, vertices[self.faces])
+        lids = [np.stack([vertices[b], vertices[a], np.broadcast_to(vertices[loop].mean(axis=0), (len(a), 3))], axis=1)
+                for a, b, loop in self.lids]
+        return _Obstacle(self, vertices[self.faces], np.concatenate(lids) if lids else None)
 
 
 class _Obstacle:
@@ -82,11 +88,12 @@ class _Obstacle:
     sample points, the sign taken from the one the point is most squarely in front of or behind
     (which is right at an edge two faces share). A point nearest a neutral face is clear."""
 
-    def __init__(self, surface: _Surface, tris: np.ndarray) -> None:
+    def __init__(self, surface: _Surface, tris: np.ndarray, lids: np.ndarray | None = None) -> None:
         from scipy.spatial import cKDTree
 
         normals = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])
         self.surface, self.tris = surface, tris
+        self.solid = tris if lids is None else np.concatenate([tris, lids])
         self.normals = normals / np.maximum(np.linalg.norm(normals, axis=1), 1e-12)[:, None]
         small = len(tris) - surface.big
         self.face = np.concatenate([np.repeat(np.arange(small), len(_BARY)), np.repeat(np.arange(small, len(tris)), len(_DENSE))])
@@ -101,11 +108,11 @@ class _Obstacle:
             # of two at an edge puts a point behind a surface it is in front of): try its neighbours.
             depth[inside], face[inside] = self._nearest(points[inside], self.surface.near[face[inside]])
             inside = inside[depth[inside] > 0]
-            if self.surface.closed and len(inside):
+            if (self.surface.closed or self.surface.lids) and len(inside):
                 # A rolled hem's lip still fools the nearest triangle: a closed surface can be asked outright.
                 from ..clipping import winding
 
-                out = winding(points[inside], self.tris) < 0.5
+                out = winding(points[inside], self.solid) < 0.5
                 depth[inside[out]] *= -1.0
         return np.where(self.surface.neutral[face], -np.inf, depth), self.normals[face]
 
@@ -361,7 +368,7 @@ class ArmSpace:
         on_hole = np.zeros(len(mesh.vertices), bool)
         on_hole[mesh.faces[left_out]] = True
         solid = mesh.faces[~left_out]
-        self.surface = _Surface(solid, mesh.vertices, on_hole[solid].any(axis=1))
+        self.surface = _Surface(solid, mesh.vertices, on_hole[solid].any(axis=1), lids=_fans(solid, mesh.vertices))
         self.wanted = np.unique(np.concatenate([solid.ravel(), *self.kept.values()]))
         self.shell, self.tubes, self.cm = None, [], None
         cloth = nodes.get("clothes")

@@ -17,7 +17,7 @@ beats:
       Chest: ["{depth * 0.5}", 0, 0]
     ik:
       RightHand:
-        target: ["{shoulder_width * 0.15}", "{height * 0.66}", "{height * 0.1}"]
+        target: ["{shoulder_width * 0.15}", "{height * 0.66}", "{height * 0.145}"]
         pole: [-0.8, -1, 0]
         grip: flat
     over: 0.8
@@ -31,7 +31,7 @@ beats:
       Chest: ["{depth * 0.5}", 0, 0]
     ik:
       RightHand:
-        target: ["{shoulder_width * 0.15}", "{height * 0.66}", "{height * 0.1}"]
+        target: ["{shoulder_width * 0.15}", "{height * 0.66}", "{height * 0.145}"]
         pole: [-0.8, -1, 0]
         grip: flat
     over: 0.1
