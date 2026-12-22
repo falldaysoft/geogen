@@ -774,6 +774,17 @@
                       "needs": { "type": "object", "additionalProperties": { "type": "object" } },
                       "home": { "type": "object", "required": ["rects"], "additionalProperties": false, "properties": { "rects": { "type": "array", "items": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4 } } } } } },
                     "tends": { "type": "object", "additionalProperties": { "type": "string" } } } } } } },
+            "feelings": { "description": "What shows of how it feels (geogen.115.7), whatever it decides. 'thinks': the icon in its thought balloon per need its plan fills or tag its goals are about; 'gaits': in order, the first whose 'below' (any of these needs, or 'mood', under its level) or 'above' (all of them over theirs) holds is how it walks and stands (the body's clips walk_<name> and idle_<name>), at 'speed' times its own; 'voice': the ranges its seed picks a pitch (Hz) and a pace (syllables a second) from.",
+              "type": "object", "required": ["thinks", "gaits"], "additionalProperties": false,
+              "x-godot": {"by": "`scripts/npc_feelings.gd`, `scripts/hud_thoughts.gd`", "for": "`GeogenFeelings`"},
+              "properties": {
+                "thinks": { "type": "object", "additionalProperties": { "type": "string" } },
+                "gaits": { "type": "array", "items": { "type": "object", "required": ["name", "below", "above", "speed"], "additionalProperties": false,
+                  "properties": { "name": { "type": "string" }, "speed": { "type": "number", "exclusiveMinimum": 0 },
+                    "below": { "type": "object", "additionalProperties": { "type": "number" } },
+                    "above": { "type": "object", "additionalProperties": { "type": "number" } } } } },
+                "voice": { "type": "object", "required": ["pitch", "pace"], "additionalProperties": false,
+                  "properties": { "pitch": { "$ref": "#/$defs/range" }, "pace": { "$ref": "#/$defs/range" } } } } },
             "household": { "description": "The people it lives with: NPCs with the same name know each other from the start ('relations').", "type": "string" },
             "preferences": { "type": "object", "additionalProperties": { "type": "number" } },
             "activities": { "type": "object", "additionalProperties": {

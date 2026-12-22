@@ -1093,14 +1093,17 @@ def build_humanoid(spec: dict, name: str, material_loader, assets_dir: Path, par
     contacts = fit_contacts(root, skeleton, poses, draped)
     pose_name = spec.get("pose")
     if spec.get("clips"):
+        from ..layout.expressions import enabled
         from .clips import generate_clip
 
         base = Pose.from_spec(poses.get(pose_name) or {}, skeleton)
         roots = {n: dict(r) for n, r in (root_poses or {}).items()}
         if "sit" in roots and "sit" in seats:                  # as fit_seated_pose will place it
             roots["sit"]["offset"] = [roots["sit"]["offset"][0], -seats["sit"], roots["sit"]["offset"][2]]
-        root.clips.extend(generate_clip(skeleton, base, clip_name, clip_spec or {}, poses=poses, roots=roots)
-                          for clip_name, clip_spec in spec["clips"].items())
+        wanted = {n: {k: v for k, v in (c or {}).items() if k != "when"} for n, c in spec["clips"].items()
+                  if enabled((c or {}).get("when", True))}
+        root.clips.extend(generate_clip(skeleton, base, clip_name, clip_spec, poses=poses, roots=roots)
+                          for clip_name, clip_spec in wanted.items())
     from . import drape
 
     drape_report, hidden = drape.fit(root, draped, set(seats)) if draped else ({}, None)

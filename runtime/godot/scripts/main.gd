@@ -381,6 +381,8 @@ func _ready() -> void:
     hud.add_panel(direct, "bottom_left")
     hud.add_panel(GeogenHudNotifications.new(), "bottom_left")
     hud.add_panel(GeogenHudInventory.new(), "bottom")
+    hud.add_panel(GeogenHudThoughts.new(), "screen")
+    hud.move_child(hud.panel("thoughts"), 0)
     hud.add_panel(GeogenHudMarkers.new(), "screen")
     hud.move_child(hud.panel("markers"), 0)         # under the corner panels and the quest log
     hud.add_panel(GeogenHudBanner.new(), "screen")

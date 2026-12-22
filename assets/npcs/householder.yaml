@@ -40,6 +40,29 @@ activities:
 # time when it is scored, so a quick errand doesn't always beat a meal.
 planner: { depth: 5, patience: 60 }
 
+# What shows of how they feel (geogen.115.7): the picture in the thought balloon for what they are
+# after (a need, or a tag of the thing a goal of theirs is about), how a mood walks, and a voice.
+feelings:
+  thinks:
+    hunger: food
+    rest: bed
+    hygiene: wash
+    curiosity: look
+    order: tidy
+    social: company
+    fun: fun
+    bladder: toilet
+    sowing: sprout
+    flowers: flower
+    garden: flower
+    shelf: book
+    cook: cook
+    comfy: armchair
+  gaits:
+    tired: { below: { rest: 0.3, mood: 0.4 }, speed: 0.62 }     # worn out or miserable: a shuffle
+    happy: { above: { mood: 0.68, hunger: 0.3, rest: 0.3, social: 0.3 }, speed: 1.12 }     # content, and in want of nothing
+  voice: { pitch: [120, 260], pace: [4, 7] }
+
 scoring: { distance: 0.02, recency: 0.4, memory: 120, noise: 0.05, retry: 30 }
 home_margin: 2.0
 

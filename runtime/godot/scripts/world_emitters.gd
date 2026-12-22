@@ -224,10 +224,15 @@ static func _sprite(kind: String) -> Texture2D:
 # --- sound -------------------------------------------------------------------------------------
 
 static func make_sound(spec: Dictionary) -> AudioStreamPlayer3D:
+    return make_player(ambient_stream(spec), spec)
+
+
+## A sound in the world playing ``stream``: at ``offset`` from its node, ``volume_db`` loud, out to ``range`` m.
+static func make_player(stream: AudioStream, spec: Dictionary) -> AudioStreamPlayer3D:
     var player := AudioStreamPlayer3D.new()
     player.name = "Sound"
     player.position = GeogenUtil.vec(spec["offset"])
-    player.stream = ambient_stream(spec)
+    player.stream = stream
     player.volume_db = float(spec["volume_db"])
     player.max_distance = float(spec["range"])
     player.unit_size = float(spec["range"]) * 0.25

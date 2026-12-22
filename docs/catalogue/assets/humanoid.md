@@ -67,6 +67,7 @@ place:
 | `seat_height` | `0.45` |  | seat the sit poses plant the feet for (floor to seat) |
 | `table_height` | `0.74` |  |  |
 | `sill_height` | `0.95` |  |  |
+| `moods` | `0` |  | 1: also the walks and idles of a mood (an NPC with `feelings:` asks for them) |
 | `worktop_height` | `0.9` |  | worktop the work poses and clips put the hands on (kitchen counters) |
 
 ## Size

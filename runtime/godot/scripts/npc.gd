@@ -156,6 +156,7 @@ var _option := {}
 var _recent := {}                    # option id -> clock when last finished
 var _retry_at := {}                  # failed option id -> clock when it may be tried again
 var _forced := ""                    # option id the next decision takes (force_option)
+var feelings: GeogenFeelings = null  # what shows of how it feels (`feelings:`, npc_feelings.gd; null: none)
 var life := {}                       # how far its life has got (`life:`, npc_life.gd)
 var _life_base := {}                 # the numbers its life started from
 var relations := {}                  # how well it knows the NPCs it has done things with: stable ID -> 0..1 (`relations:`)
@@ -291,6 +292,7 @@ static func spawn(world_: WorldLoader, node: Node3D, data: Dictionary) -> Geogen
         npc.home.append(Vector2(w.x, w.z))
     npc.home_y = (xform * Vector3(0, float(h.get("y", 0.0)), 0)).y
     GeogenLife.begin(npc)
+    npc.feelings = GeogenFeelings.attach(npc)
     var spots: Dictionary = data.get("visits", {})
     for name in spots:
         var poly := PackedVector2Array()
@@ -1461,6 +1463,8 @@ func _step(delta: float) -> void:
         if not _away_block():
             _reappear()
         return
+    if feelings != null:
+        feelings.step(delta)
     if animator != null:
         animator.advance(delta)
         animator.locomote(Vector2(velocity.x, velocity.z).length(), _pose == "stand", _playing)
@@ -3290,7 +3294,7 @@ func _walk(delta: float) -> String:
     var target := _path[_waypoint]
     var to := target - global_position
     var flat := Vector2(to.x, to.z)
-    var speed := float(definition.get("speed", 1.2))
+    var speed := float(definition.get("speed", 1.2)) * (feelings.speed() if feelings != null else 1.0)
     if _motions != null:
         speed *= float(_motions.rig.coupling("walk")["speed"])    # a motion's `while`: eating slows the walk
     # (On its own level: a waypoint a turn of a spiral stair above isn't reached from below.)
@@ -4378,6 +4382,8 @@ func report() -> Dictionary:
         # has made, finished and given up; needs that ran out (`at_zero`); its mood (the mean of its needs).
         "plan": _plan_report(), "plans": int(stats.get("plans", 0)), "plans_done": int(stats.get("plans_done", 0)),
         "replans": int(stats.get("replans", 0)), "ran_out": int(stats.get("ran_out", 0)), "mood": snappedf(mood(), 0.01),
+        # What shows of it (`feelings:`, GeogenFeelings.report): the thought over its head, gait, pops, voice.
+        "feeling": feelings.report() if feelings != null else {},
         # The physics prop in its hands (stable ID, "" for none), and how many it has picked up and put down.
         "wants": int(stats.get("wants", 0)),
         # Its wants in detail (GeogenWants.report: seen, left, doing, handled), where a step's `look:` has the

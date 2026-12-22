@@ -139,6 +139,7 @@
             "hud.overlay",
             "hud.quests",
             "hud.stats",
+            "hud.thoughts",
             "input.key",
             "input.mouse",
             "interactions.list",
@@ -597,6 +598,22 @@
             "properties": {
               "args": {
                 "$ref": "#/$defs/args/hud.stats"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "cmd": {
+                "const": "hud.thoughts"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "args": {
+                "$ref": "#/$defs/args/hud.thoughts"
               }
             }
           }
@@ -1885,6 +1902,7 @@
         "hud.gallery": "{open?: bool, select?: motion | 'next' | 'previous', performer?: name | 'all', loop?: bool, play?: bool} the HUD's motion gallery (M; motion_gallery opens it): {open, selected, playing, loop, performer, performers, motions: [{name, category, plays}], rect}",
         "hud.overlay": "{visible?: bool} show or hide the F1 debug overlay (frame rate, clock, position, keys): {visible}; hide it to record clean footage (--write-movie)",
         "hud.markers": "{enabled?: bool} the HUD's world markers for the tracked quest's open objectives: {visible, tracked, markers: [{quest, objective, subject, kind: point | area | portal, position, screen, distance, on_screen, clamped, behind, radius?, inside?, scene?}]}",
+        "hud.thoughts": "{enabled?: bool} what people feel, over their heads (NPCs with `feelings`): {visible, enabled, balloons: [{npc, icon, badge, kind: goal | need | hope | chat, person, screen, radius, portrait}], pops: [{npc, sign: 1 | -1, icon}], talking: [npc]}; each NPC's report has its `feeling`",
         "hud.notifications": "{hold?: s, gap?: s, limit?: n, muted?: bool, clear?: bool} the HUD's toasts: visible, showing [{seq, kind: started | objective_done | complete | failed | notice, package, quest, objective, heading, text, age}], queued (waiting their turn, oldest first), raised, chimes, sounds (what rules played), hold, gap, limit, rect, viewport; hold sets how long a toast stays, gap the time between two appearing, limit how many are up at once; clear drops them all",
         "npcs.list": "every NPC's report (doing, needs, position, ...)",
         "npcs.options": "{npc} the NPC's scored options now",
@@ -2582,6 +2600,15 @@
         }
       },
       "hud.markers": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "hud.thoughts": {
         "type": "object",
         "additionalProperties": false,
         "properties": {

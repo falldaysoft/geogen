@@ -24,6 +24,17 @@ const CHIMES := {
 	"hit": [[220.0, 0.0, 0.06]],
 	"destroyed": [[392.0, 0.0, 0.08], [196.0, 0.05, 0.18]],
 }
+## The syllables people babble in (npc_feelings.gd): each a soft consonant and a vowel, as the
+## vowel's first two formants [Hz], how it starts and ends (`glide`: the second formant's share of
+## itself at the start) and how much breath there is in its onset. None of them is a word.
+const SYLLABLE_PITCH := 180.0
+const SYLLABLE_SECONDS := 0.17
+const SYLLABLES := [
+	[730.0, 1090.0, 0.8, 0.0], [530.0, 1840.0, 0.7, 0.3], [300.0, 2250.0, 0.6, 0.1], [570.0, 840.0, 1.5, 0.0],
+	[330.0, 870.0, 1.8, 0.2], [660.0, 1700.0, 0.6, 0.0], [440.0, 1020.0, 1.3, 0.5], [640.0, 1190.0, 1.6, 0.1],
+	[390.0, 1990.0, 1.2, 0.4], [490.0, 1350.0, 0.7, 0.2],
+]
+const SYLLABLE_COUNT := 10
 static var _cache := {}
 
 
@@ -104,6 +115,44 @@ static func chime_stream(kind: String) -> AudioStreamWAV:
 			var ph := at * float(note[0]) * TAU
 			v += (sin(ph) + 0.25 * sin(2.0 * ph)) * env
 		data.encode_s16(i * 2, int(clampf(v * 0.4, -1.0, 1.0) * 30000.0))
+	var stream := _wav(data, n)
+	_cache[key] = stream
+	return stream
+
+
+## Syllable ``index`` (of SYLLABLES) at SYLLABLE_PITCH; who says it plays it at their own pitch.
+## Harmonics of a voice, each as loud as the vowel's two resonances let it be.
+static func syllable_stream(index: int) -> AudioStreamWAV:
+	index = posmod(index, SYLLABLE_COUNT)
+	var key := "syllable:%d" % index
+	if _cache.has(key):
+		return _cache[key]
+	var vowel: Array = SYLLABLES[index]
+	var n := int(SYLLABLE_SECONDS * RATE)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 100 + index
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	var gains := PackedFloat32Array()
+	gains.resize(17)
+	var breath := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var u := float(i) / n
+		if i % 128 == 0:                    # the mouth moves slowly: its resonances need no more
+			var open := smoothstep(0.0, 0.35, u)
+			var first := lerpf(260.0, float(vowel[0]), open)
+			var second := float(vowel[1]) * lerpf(float(vowel[2]), 1.0, open)
+			for h in range(1, 17):
+				var f := SYLLABLE_PITCH * h
+				gains[h] = (exp(-pow((f - first) / 130.0, 2.0)) + 0.5 * exp(-pow((f - second) / 180.0, 2.0)) + 0.05) / sqrt(h)
+		var v := 0.0
+		for h in range(1, 17):
+			v += gains[h] * sin(TAU * SYLLABLE_PITCH * h * t)
+		breath = lerpf(breath, rng.randf_range(-1.0, 1.0), 0.6)
+		v += breath * float(vowel[3]) * maxf(1.0 - u * 6.0, 0.0)
+		var env := minf(u / 0.12, 1.0) * pow(minf((1.0 - u) / 0.5, 1.0), 1.5)
+		data.encode_s16(i * 2, int(clampf(v * 0.6 * env, -1.0, 1.0) * 28000.0))
 	var stream := _wav(data, n)
 	_cache[key] = stream
 	return stream
