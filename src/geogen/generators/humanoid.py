@@ -137,7 +137,7 @@ def parse_chain(name: str, spec: dict, skeleton: Skeleton) -> Chain:
 POSE_CLIP_SECONDS = 0.25
 
 # Vertex-colour multipliers over the light neutral skin / hair materials.
-SKIN_TONES = [(1.0, 0.89, 0.81), (1.0, 0.82, 0.69), (0.94, 0.73, 0.59), (0.78, 0.54, 0.39),
+SKIN_TONES = [(1.0, 0.85, 0.72), (1.0, 0.78, 0.60), (0.94, 0.70, 0.53), (0.78, 0.54, 0.39),
               (0.58, 0.37, 0.26), (0.4, 0.25, 0.18)]          # skin_tone 0 (light) .. 1 (dark)
 HAIR_COLORS = {"black": (0.13, 0.11, 0.1), "dark_brown": (0.28, 0.19, 0.13), "brown": (0.45, 0.3, 0.19),
                "auburn": (0.55, 0.26, 0.14), "blonde": (1.0, 0.79, 0.44), "light_blonde": (1.0, 0.92, 0.72),
@@ -1068,7 +1068,7 @@ def build_humanoid(spec: dict, name: str, material_loader, assets_dir: Path, par
         from .fitted import build_person
 
         brow = np.asarray(_color(spec.get("brow_color", spec.get("hair_color", "brown")), HAIR_COLORS, "hair colour"))
-        brow = brow * min(1.0, BROW_LUMINANCE / max(float(brow @ [0.2126, 0.7152, 0.0722]), 1e-6)) * 0.5 + np.asarray(tone) * 0.05
+        brow = brow * min(1.0, BROW_LUMINANCE / max(float(brow @ [0.2126, 0.7152, 0.0722]), 1e-6)) * 0.27 + np.asarray(tone) * 0.008
         base_file, paint = str(content_roots.find(base_spec["mesh"], assets_dir)), spec.get("paint") or {}
         person = build_person(
             load_base(base_file), spec, skeleton, fitted_garments, tone,

@@ -1501,7 +1501,7 @@ static func _soften_skin(mat: BaseMaterial3D) -> void:
     mat.subsurf_scatter_skin_mode = true
     mat.subsurf_scatter_strength = 0.25
     mat.backlight_enabled = true
-    mat.backlight = Color(0.16, 0.06, 0.04)
+    mat.backlight = Color(0.10, 0.04, 0.025)
 
 
 ## Material fixes for a loaded glTF (static: streamed chunks run it on a worker before the
@@ -1529,6 +1529,11 @@ static func prepare_materials(root: Node, mipmapped := {}, read_back := true) ->
             done[mat] = true
             if mat.resource_name in SKINS:
                 _soften_skin(mat)
+            elif mat.resource_name == "eye":         # whites stay white in the shade of a brow
+                mat.emission_enabled = true
+                mat.emission_texture = mat.albedo_texture
+                mat.emission = Color(0, 0, 0)
+                mat.emission_energy_multiplier = 0.15
             mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
             for param in [BaseMaterial3D.TEXTURE_ALBEDO, BaseMaterial3D.TEXTURE_METALLIC,
                     BaseMaterial3D.TEXTURE_ROUGHNESS, BaseMaterial3D.TEXTURE_NORMAL,

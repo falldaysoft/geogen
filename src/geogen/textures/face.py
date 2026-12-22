@@ -226,13 +226,13 @@ class BodyFaceTextureGenerator(TextureGenerator):
     # --- the face --------------------------------------------------------------------------------
 
     def generate(self) -> Image.Image:
-        return Image.fromarray((np.clip(self._paint()[0], 0, 1) * 255 + 0.5).astype(np.uint8))
+        return Image.fromarray(self._paint()[0])
 
     def generate_normal_map(self):
         return None
 
     def generate_roughness_map(self):
-        return Image.fromarray((np.clip(self._paint()[1], 0, 1) * 255).astype(np.uint8))
+        return Image.fromarray(self._paint()[1])
 
     def _paint(self) -> tuple[NDArray, NDArray]:
         if getattr(self, "_done", None) is not None:
@@ -241,7 +241,9 @@ class BodyFaceTextureGenerator(TextureGenerator):
         rng = np.random.default_rng(self._seed_for(default=5))
         self._x, self._y, self._z = c.p[..., 0], c.p[..., 1], c.p[..., 2]
         self._front = _ramp(self._z, 0.075, 0.095)
-        self._skin, self._roots = _seen(self.skin), _seen(self.hair)
+        self._skin = _seen(self.skin)
+        self._under = np.asarray(self.base_color) / 255.0       # what lies over the paint: opaque colours are mixed against it
+        self._roots = _seen(self.hair) / self._under
         self._dark = 1.0 - float(np.mean(self._skin))
         self._img = np.tile(self._skin, (self.width, self.width, 1))
         rough = np.full((self.width, self.width), 0.68)
@@ -263,7 +265,10 @@ class BodyFaceTextureGenerator(TextureGenerator):
         edge = _ramp(np.minimum(u, 1 - u), 0.03, 0.12)
         fade = (edge[None, :] * edge[:, None])[..., None]
         plain = np.asarray(self.base_color) / 255.0
-        self._done = plain * (1 + (self._img / np.maximum(self._skin, 0.05) - 1) * fade), 0.68 + (rough - 0.68) * fade[..., 0]
+        as_bytes = lambda a: (np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)        # noqa: E731
+        self._done = (as_bytes(plain * (1 + (self._img / np.maximum(self._skin, 0.05) - 1) * fade)),
+                      as_bytes(0.68 + (rough - 0.68) * fade[..., 0]))
+        del self._img, self._x, self._y, self._z, self._front                       # (a crowd's worth of these is gigabytes)
         return self._done
 
     def _flesh(self, c: Chart, rng) -> None:
@@ -271,20 +276,35 @@ class BodyFaceTextureGenerator(TextureGenerator):
         n = self.width
         blood = np.array([1.0, 0.72, 0.76]) if self._dark < 0.45 else np.array([0.97, 0.76, 0.72])
         spot = lambda cx, cy, rx, ry: np.exp(-np.square((x - cx) / rx) - np.square((y - cy) / ry)) * front   # noqa: E731
-        # Zones: warm cheeks, nose, chin and ears; a paler forehead; cooler round the jaw of a man.
-        self._tint(spot(0.043, 0.698, 0.020, 0.015), 1 - (1 - blood) * (0.20 + 0.75 * self.blush))
-        self._tint(spot(0.0, 0.692, 0.010, 0.010), 1 - (1 - blood) * 0.22)
-        self._tint(spot(0.0, 0.625, 0.020, 0.012), 1 - (1 - blood) * 0.18)
-        self._tint(_ramp(x, 0.066, 0.076) * _ramp(y, 0.67, 0.69), 1 - (1 - blood) * 0.25)
-        self._tint(spot(0.0, 0.785, 0.045, 0.022), [1.02, 1.03, 1.03])
+        # The light is painted in, as on a stage: whatever turns to the side or down goes warm and dark ...
+        side = 1 - _ramp(c.normal[..., 2], 0.10, 0.88)
+        under = _ramp(-c.normal[..., 1], 0.10, 0.75)
+        brown = np.array([0.76, 0.60, 0.52]) if self._dark < 0.45 else np.array([0.68, 0.56, 0.52])
+        contour = np.clip(0.34 * side + 0.60 * under, 0, 1) * front
+        self._tint(contour, brown)
+        self._tint(c.hollow * front * 0.45 * (1 - np.exp(-np.square(x / 0.030) ** 2 - np.square((y - 0.692) / 0.020) ** 2)), brown)
+        # ... the sockets by the nose, up to the brow, the sides of the bridge, the temples and the hollow under the cheekbone too ...
+        self._tint(spot(0.0165, 0.7385, 0.0075, 0.0085) * 0.62 + spot(0.031, 0.7405, 0.016, 0.0055) * 0.40, brown)
+        self._tint(spot(0.0105, 0.712, 0.0035, 0.016) * 0.42, brown)
+        self._tint(spot(0.066, 0.755, 0.012, 0.028) * 0.45 + spot(0.060, 0.668, 0.014, 0.020) * (0.35 + 0.15 * self.masculine), brown)
+        # ... and what faces it is bright: forehead, bridge and tip of the nose, cheeks, chin.
+        lit = (0.75 * spot(0.0, 0.779, 0.040, 0.020) + 0.85 * spot(0.0, 0.722, 0.0042, 0.026) + 0.8 * spot(0.0, 0.6955, 0.0055, 0.0060)
+               + 0.75 * spot(0.035, 0.707, 0.015, 0.0085) + 0.35 * spot(0.0, 0.628, 0.012, 0.007) + 0.4 * spot(0.036, 0.7475, 0.014, 0.003))
+        self._img = self._img * (1 + np.clip(lit, 0, 1)[..., None] * np.array([0.13, 0.105, 0.075]))
+        # Blood shows in the cheeks, the nose, the lids and the ears: a glow, not a patch.
+        self._tint(spot(0.043, 0.692, 0.026, 0.020), 1 - (1 - blood) * (0.22 + 0.45 * self.blush))
+        self._tint(spot(0.0, 0.690, 0.012, 0.009), 1 - (1 - blood) * 0.25)
+        self._tint(_ramp(x, 0.066, 0.076) * _ramp(y, 0.67, 0.69), 1 - (1 - blood) * 0.35)
         jaw = _ramp(0.69 - y + 0.35 * np.clip(x - 0.03, 0, 1), 0.0, 0.03) * front
-        self._tint(jaw * self.masculine * 0.8, [0.95, 0.965, 0.98])
-        # Folds hold shadow (warm: light through skin), and what stands out catches a little light.
-        self._tint(c.hollow * front * (0.7 - 0.68 * np.exp(-np.square(x / 0.030) ** 2 - np.square((y - 0.692) / 0.020) ** 2)), [0.66, 0.46, 0.42])
-        light = spot(0.0, 0.716, 0.0045, 0.02) + spot(0.047, 0.712, 0.014, 0.006) + 0.7 * spot(0.036, 0.7475, 0.014, 0.003)
-        self._lay(light, np.minimum(self._skin * 1.16 + 0.02, 1.0), 0.32)
-        # Under the eyes, a little thin and cool.
-        self._tint(spot(0.029, 0.7075, 0.014, 0.004), 1 - np.array([0.10, 0.17, 0.12]) * (0.15 + 1.2 * self.age))
+        self._tint(jaw * self.masculine * 0.6, [0.95, 0.955, 0.96])
+        # The nose: its wings, the nostrils and the shade it throws.
+        wing = [[0.0148, 0.6990], [0.0166, 0.6955], [0.0174, 0.6915], [0.0172, 0.6880], [0.0155, 0.6845]]
+        self._tint(self._line(wing, [0.0004, 0.0012, 0.0015, 0.0014, 0.0006], 0.0024) * 0.42, brown * 0.80)
+        self._tint(self._line([[0.0052, 0.6838], [0.0090, 0.6858], [0.0132, 0.6852]], [0.0016, 0.0032, 0.0014], 0.0018) * 0.85, [0.36, 0.22, 0.19])
+        self._tint(spot(0.0, 0.6785, 0.013, 0.0032) * 0.30, brown)
+        self._tint(spot(0.0, 0.6745, 0.0022, 0.0050) * 0.28, brown)                                      # the groove to the lip
+        # Under the eyes, a little thin.
+        self._tint(spot(0.031, 0.7185, 0.013, 0.0022), 1 - np.array([0.12, 0.20, 0.20]) * (0.25 + 0.9 * self.age))
         mottle = fractal_noise(n, n, octaves=3, scale=7.0, seed=self._seed_for(1, default=9))
         self._img = self._img * (1 + 0.035 * (mottle / max(np.abs(mottle).max(), 1e-9))[..., None] * np.array([0.5, 1.0, 1.0]))
 
@@ -308,24 +328,24 @@ class BodyFaceTextureGenerator(TextureGenerator):
         x, dy = np.abs(self._x), self._y - MOUTH
         above, below = np.interp(x, LIP_X, LIP_TOP), np.interp(x, LIP_X, LIP_LOW)
         room = np.minimum(above - dy, dy + below)
-        cover = _ramp(room, -0.0009, 0.0013) * self._front
+        cover = _ramp(room, -0.0013, 0.0020) * self._front
         man = self.masculine
-        natural = self._skin * (np.array([0.93, 0.62, 0.62]) * (1 - man) + np.array([0.90, 0.71, 0.69]) * man)
+        natural = self._skin * (np.array([0.87, 0.60, 0.565]) * (1 - man) + np.array([0.86, 0.67, 0.64]) * man)
         colour = natural
         if self.lip_color is not None:
-            colour = natural * (1 - self.lip_strength) + _seen(self.lip_color) * (1 - 0.3 * self._dark) * self.lip_strength
+            colour = natural * (1 - self.lip_strength * 0.65) + _seen(self.lip_color) / self._under * (1 - 0.3 * self._dark) * self.lip_strength * 0.65
         else:
-            colour = natural * (1 - 0.35 * self.lip_strength) + self._skin * np.array([0.86, 0.42, 0.44]) * 0.35 * self.lip_strength
+            colour = natural * (1 - 0.35 * self.lip_strength) + self._skin * np.array([0.84, 0.46, 0.44]) * 0.35 * self.lip_strength
         self._lay(cover, colour, 0.9)
         # Round: the upper lip in shade, the lower one catching light in its middle; fine creases down both.
-        self._tint(cover * _ramp(dy, 0.0, 0.002) * 0.5, [0.84, 0.78, 0.78])
+        self._tint(cover * _ramp(dy, -0.0005, 0.0015) * 0.9, [0.80, 0.74, 0.74])
         self._lay(np.exp(-np.square(x / 0.010) - np.square((dy + 0.0062) / 0.0022)) * self._front, np.minimum(colour * 1.3 + 0.06, 1), 0.38)
         crease = 0.5 + 0.5 * np.sin(self._x * 5200 + 2.0 * np.sin(self._x * 1500 + 1.0))
-        self._tint(cover * crease * 0.10, [0.6, 0.5, 0.5])
+        self._tint(cover * crease * 0.05, [0.6, 0.5, 0.5])
         self._tint(self._line([[0.0, MOUTH], [0.012, MOUTH - 0.0002], [0.0200, MOUTH + 0.0002], [0.0238, MOUTH + 0.0006]],
                               [0.0011, 0.001, 0.0008, 0.0], 0.0009) * 0.75, [0.42, 0.26, 0.26])
         # The dent under the lower lip.
-        self._tint(np.exp(-np.square(x / 0.012) - np.square((dy + 0.0150) / 0.0026)) * self._front * 0.35, [0.78, 0.66, 0.62])
+        self._tint(np.exp(-np.square(x / 0.012) - np.square((dy + 0.0150) / 0.0026)) * self._front * (0.55 - 0.2 * self.masculine), [0.74, 0.60, 0.55])
         return cover
 
     def _eyes(self, c: Chart) -> None:
@@ -336,15 +356,15 @@ class BodyFaceTextureGenerator(TextureGenerator):
         rise = np.where((x > top[0, 0] - 0.001) & (x < top[-1, 0] + 0.006), y - np.where(lid > 0, lid, top[-1, 1]), -1.0)
         upper = _ramp(rise, -0.001, 0.0005) * (1 - _ramp(rise, 0.004, 0.0095)) * np.sin(np.pi * t) ** 0.8
         lash = np.array([0.075, 0.05, 0.045])
-        self._tint(upper * 0.85, [0.74, 0.58, 0.55])
+        self._tint(upper * 0.55, [0.76, 0.62, 0.56])
         if self.shadow is not None and self.shadow_strength > 0:
             wash = upper * (0.45 + 0.55 * t)
-            self._lay(wash, _seen(self.shadow) * (1 - 0.35 * self._dark), 0.75 * self.shadow_strength)
+            self._lay(wash, _seen(self.shadow) / self._under * (1 - 0.35 * self._dark), 0.75 * self.shadow_strength)
         # The lash line: heavier toward the outer corner, with a flick past it.
         k = np.linspace(0, 1, len(top))
         heavy = 0.0007 + 0.0003 * self.lashes + 0.0010 * self.liner
         line = np.vstack([top + [0, 0.0003], top[-1] + [0.0018 + 0.003 * self.liner, 0.0008 + 0.0022 * self.liner]])
-        self._lay(self._line(line, np.append(heavy * (0.45 + 0.75 * k), 0.0002), 0.0005), lash, 0.72 + 0.28 * max(self.lashes, self.liner))
+        self._lay(self._line(line, np.append(heavy * (0.6 + 1.6 * k ** 2), 0.0002), 0.0005), lash, 0.72 + 0.28 * max(self.lashes, self.liner))
         self._lay(self._line(bottom - [0, 0.0003], 0.0003 + 0.0006 * k, 0.0008), self._skin * 0.35, 0.45 + 0.35 * self.lashes)
         # The crease of the lid.
         self._tint(self._line(top[1:-1] + np.column_stack([0 * k[1:-1], 0.0034 + 0.0016 * np.sin(np.pi * k[1:-1])]),
@@ -356,19 +376,18 @@ class BodyFaceTextureGenerator(TextureGenerator):
         x = 0.0125 + 0.0425 * f
         y = (0.7470 + 0.0048 * self.brow_arch * np.sin(np.pi * np.clip(f / 1.3, 0, 1)) ** 1.4 - 0.0045 * _ramp(f, 0.62, 1.0)
              + 0.008 * (self.brow_angle - 0.45 * (1 - self.masculine)) * (f - 0.35))
-        half = 0.0033 * thick * np.sqrt(np.clip(f / 0.25 + 0.05, 0, 1)) * (1 - 0.82 * np.clip((f - 0.4) / 0.6, 0, 1) ** 1.3)
-        colour = self._roots
-        self._lay(self._line(np.column_stack([x, y]), 1.5 * half, 0.0030), colour, 0.55)
+        half = (0.0040 - 0.0004 * self.masculine) * thick * np.sqrt(np.clip(f / 0.25 + 0.05, 0, 1)) * (1 - 0.82 * np.clip((f - 0.4) / 0.6, 0, 1) ** 1.3)
+        colour = self._roots * 0.92
+        # A groomed shape, dense in the middle of it, with a few hairs breaking its edge.
+        self._lay(self._line(np.column_stack([x, y]), 1.75 * half, 0.0017), colour, 0.86)
         along = np.gradient(y) / np.gradient(x)
         for side in (1, -1):
-            for _ in range(int(210 * min(thick, 1.5))):
-                g = rng.uniform(0, 1) ** 1.1
-                across = rng.uniform(-1, 1)
-                px, py = np.interp(g, f, x), np.interp(g, f, y) + 0.8 * across * np.interp(g, f, half)
-                lean = np.radians(78) * np.exp(-g / 0.12) + np.arctan(np.interp(g, f, along)) + np.radians(26) * (0.25 - across) * (1 - g)
-                length = rng.uniform(0.0028, 0.0048)
-                shade = colour * rng.uniform(0.65, 1.15)
-                self._hair((side * px, py), (side * (px + np.cos(lean) * length), py + np.sin(lean) * length), 0.0006, shade, 0.75)
+            for _ in range(int(120 * min(thick, 1.5))):
+                g, across = rng.uniform(0, 1) ** 1.1, rng.uniform(-1, 1)
+                px, py = np.interp(g, f, x), np.interp(g, f, y) + 0.6 * across * np.interp(g, f, half)
+                lean = np.radians(60) * np.exp(-g / 0.10) + np.arctan(np.interp(g, f, along)) + np.radians(18) * (0.2 - across) * (1 - g)
+                length = rng.uniform(0.0022, 0.0036)
+                self._hair((side * px, py), (side * (px + np.cos(lean) * length), py + np.sin(lean) * length), 0.0005, colour * rng.uniform(0.72, 1.12), 0.5)
 
     def _stubble(self, rng) -> None:
         x, y = np.abs(self._x), self._y
@@ -408,7 +427,7 @@ class BodyFaceTextureGenerator(TextureGenerator):
         line = np.interp(across, [0.0, 0.5, 0.9, 1.15, 1.35], [0.798, 0.795, 0.780, 0.750, 0.715])
         noise = fractal_noise(self.width, self.width, octaves=2, scale=60.0, seed=self._seed_for(3, default=4))
         cover = _ramp(y - line + 0.003 * noise / max(np.abs(noise).max(), 1e-9), -0.007, 0.010)
-        roots = self._roots if self.roots is None else _seen(self.roots) * 0.9
+        roots = self._roots if self.roots is None else _seen(self.roots) / self._under * 0.9
         self._lay(cover, roots * 0.85, 0.8 * self.hairline)
         for _ in range(int(900 * self.hairline)):               # and fine hairs growing out of it, back and up
             px = rng.uniform(-0.062, 0.062)

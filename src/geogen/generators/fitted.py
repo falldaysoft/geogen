@@ -651,23 +651,30 @@ def face_mesh(base: BaseMesh, fitted: Fitted, spec: dict, materials: dict) -> Me
     long = 0.0020 + 0.0045 * float(spec.get("lashes", 0.0))
     for sign, line in zip((1, -1), lid_edges(base)):
         root, share = rest[line], np.linspace(0, 1, len(line))
-        reach = long * (0.35 + 0.65 * share) * np.sin(np.pi * np.clip(0.12 + 0.80 * share, 0, 1)) ** 0.5
+        reach = long * (0.30 + 0.85 * share ** 1.5) * np.sin(np.pi * np.clip(0.12 + 0.80 * share, 0, 1)) ** 0.5
         way = np.column_stack([sign * (-0.25 + 0.95 * share), np.full(len(line), 0.55), np.full(len(line), 0.85)])
         way /= np.linalg.norm(way, axis=1, keepdims=True)
         lift = np.array([0.0, 0.0, 0.0004])
-        p = np.vstack([root + lift - [0, 0.0007, 0], root + lift + way * reach[:, None] * 0.5, root + lift + way * reach[:, None] + [0, 1, 0] * (0.35 * reach[:, None])])
+        p = np.vstack([root + lift - [0, 0.0009, 0], root + lift + way * reach[:, None] * 0.5, root + lift + way * reach[:, None] + [0, 1, 0] * (0.35 * reach[:, None])])
         n = len(line)
         k = np.arange(n - 1)
         tri = np.vstack([np.column_stack([k + n * r, k + 1 + n * r, k + 1 + n * (r + 1)]) for r in (0, 1)]
                         + [np.column_stack([k + n * r, k + 1 + n * (r + 1), k + n * (r + 1)]) for r in (0, 1)])
         add(np.tile(line, 3), np.vstack([tri, tri[:, ::-1]]), (0.012, 0.008, 0.007), materials["plain"], points=p,
             normals=np.tile([0.0, 0.0, 1.0], (3 * n, 1)))
-    # The upper teeth only: the base's tongue doesn't drop with the jaw, and lower teeth read as clutter.
+    # Teeth: the upper row stays with the skull; the lower one drops with the jaw, as the lip in front of it does.
     quads = base.quads("teeth")[0]
-    quads = quads[base.vertices[quads][:, :, 1].mean(axis=1) > MOUTH[1] + 0.002]
-    rows, f = np.unique(quads, return_inverse=True)
-    p = rest[rows] * [0.84, 1, 1] - [0, 0.0015, 0.0015]             # drawn in a little, clear of the corners of the lips
-    add(rows, triangles(f.reshape(-1, 4), p), (1.0, 0.97, 0.92), materials["plain"], points=p)
+    high = base.vertices[quads][:, :, 1].mean(axis=1) > MOUTH[1] + 0.002
+    lip = skin_rows[np.argmin(np.linalg.norm(base.vertices[skin_rows] - [0.0, MOUTH[1] - 0.004, 0.152], axis=1))]
+    for upper in (True, False):
+        rows, f = np.unique(quads[high == upper], return_inverse=True)
+        p = rest[rows] * [0.84, 1, 1] - [0, 0.0015 if upper else 0.0045, 0.0015 if upper else 0.0050]
+        if not upper:
+            p[:, 1] += rest[lip, 1] + 0.0010 - p[:, 1].max()
+        # (In the eyes' material, on the white of it: teeth and eyes are wet and bright alike.)
+        add(rows, triangles(f.reshape(-1, 4), p), (1.0, 0.98, 0.95) if upper else (0.85, 0.80, 0.76), materials["eye"], points=p,
+            uvs=np.tile([0.80, 0.5], (len(p), 1)))
+        parts[-1].morphs = {k: np.zeros_like(p) + (0.0 if upper else 0.85) * d[lip] * [0, 1, 0] for k, d in offsets.items()}
     # A dark wall across the back of the mouth: open, there is nothing behind the teeth to see but this.
     around = np.linspace(0, 2 * np.pi, 13)[:-1]
     wall = np.vstack([[0, MOUTH[1] - 0.012, 0.128], np.column_stack([0.027 * np.cos(around), MOUTH[1] - 0.012 + 0.03 * np.sin(around),
@@ -677,7 +684,7 @@ def face_mesh(base: BaseMesh, fitted: Fitted, spec: dict, materials: dict) -> Me
     points = rest[at] + np.einsum("vij,vj->vi", (fitted.unpose @ fitted.reshape)[at], wall - base.vertices[at])
     fan = np.array([[0, i + 1, (i + 1) % 12 + 1] for i in range(12)])
     parts.append(Mesh(points, fan, normals=np.tile([0.0, 0.0, 1.0], (13, 1)), uvs=np.zeros((13, 2)), material=materials["plain"],
-                      colors=np.tile([0.04, 0.01, 0.01, 1.0], (13, 1)), joints=fitted.joints[at], weights=fitted.weights[at],
+                      colors=np.tile([0.10, 0.026, 0.024, 1.0], (13, 1)), joints=fitted.joints[at], weights=fitted.weights[at],
                       morphs={k: np.zeros((13, 3)) for k in offsets}))
     return Mesh.merge(parts)
 

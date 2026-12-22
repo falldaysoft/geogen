@@ -4,7 +4,7 @@ name: skin
 texture:
   type: skin
   params:
-    base_color: [236, 204, 184]
+    base_color: [250, 216, 193]
     variation: 0.1
     pores: 1.0
     seed: 71

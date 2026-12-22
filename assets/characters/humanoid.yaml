@@ -244,7 +244,7 @@ body:
     proportions: 0.6
     head: "{1.12 * head_size}"
     soften: 0.6
-    style: { eyes: "{(1 - 0.45 * gender) * style}", nose: "{(1 - 0.5 * gender) * style}", cheeks: "{(1 - 0.5 * gender) * style}", jaw: "{(0.8 - 0.5 * gender) * style}", short: "{0.3 * style}" }
+    style: { eyes: "{(1 - 0.45 * gender) * style}", nose: "{(0.35 - 0.15 * gender) * style}", cheeks: "{(1 - 0.5 * gender) * style}", jaw: "{(0.8 - 0.5 * gender) * style}", short: "{0.3 * style}" }
     ease: 0.8
     girth: { arm: "{limb_s}", leg: "{limb_s}" }
     sliders:                          # -1 .. 1; the constants are the house style (big eyes, soft features)
@@ -278,10 +278,10 @@ body:
       lip_lower: "{1.6 * (lips - 1.15 + 0.35 * gender) - 0.1}"
       ear_size: "{ears - 1 - 0.1}"
       eye_size: "{0.4 - 0.1 * gender}"
-      eye_open: "{0.15 + 0.35 * gender + 0.5 * eye_width}"
+      eye_open: "{0.6 + 0.25 * gender + 0.5 * eye_width}"
       head_oval: "{(0.4 if face_shape in ('oval', 'heart') else 0.1) * (1 - gender) * 0.6}"              # a finer jaw and a small nose for women
       head_invertedtriangular: "{(0.6 if face_shape == 'heart' else 0.0) * (1 - gender)}"
-      nose_width: "{-0.75 * (1 - gender) - 0.3 * gender + 0.7 * nose_width}"
+      nose_width: "{-0.35 * (1 - gender) - 0.3 * gender + 0.7 * nose_width}"
       nose_tip: "{0.1 * (1 - gender) + 0.6 * nose_tip}"
       neck_width: "{-0.4 * (1 - gender)}"
       shoulder_muscle: "{-0.3 * (1 - gender)}"
@@ -299,7 +299,7 @@ body:
   look: "{expression}"
   looks:                              # and what `expression` adds to it
     neutral: {}
-    happy: { smile: 0.4, mouth_wide: 0.5, grin: 0.3, left_squint: 0.2, right_squint: 0.2, left_brow_up: 0.2, right_brow_up: 0.2 }
+    happy: { smile: 0.45, mouth_wide: 0.5, press: 0.15, left_squint: 0.2, right_squint: 0.2, left_brow_up: 0.2, right_brow_up: 0.2 }
     laughing: { smile: 0.5, mouth_wide: 0.5, grin: 0.6, mouth_open: 0.28, lips_part: 0.2, left_squint: 0.6, right_squint: 0.6, left_brow_up: 0.4, right_brow_up: 0.4 }
     playful: { smile: 0.35, mouth_wide: 0.4, left_blink: 1.0, left_squint: 0.5, right_brow_up: 0.7 }
     coy: { smile: 0.3, left_brow_up: 0.6, right_brow_up: 0.2, left_squint: 0.35, right_squint: 0.35 }
