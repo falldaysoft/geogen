@@ -94,7 +94,7 @@ place:
 
 ## Size
 
-0.522 x 1.744 x 0.395 m (x, y, z); geometry (-0.261, 0.001, -0.121) to (0.26, 1.744, 0.198) from the origin; 19692 triangles
+0.522 x 1.744 x 0.395 m (x, y, z); geometry (-0.261, 0.001, -0.121) to (0.26, 1.744, 0.198) from the origin; 19766 triangles
 
 ## Presets
 

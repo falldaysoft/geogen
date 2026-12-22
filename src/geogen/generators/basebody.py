@@ -129,7 +129,7 @@ def stylise(base: BaseMesh, v: NDArray, style: dict) -> NDArray:
         inside[eyes] = inside[lashes] = False
         v[inside] = middle + q[inside] / far[inside, None] * 1.07 * half
         swell(np.array([side * 0.040, 0.690, 0.095]), np.array([0.036, 0.034, 0.050]), [1 + 0.06 * s["cheeks"], 1, 1 + 0.22 * s["cheeks"]])
-    swell(np.array([0.0, 0.700, 0.118]), np.array([0.030, 0.034, 0.055]), [1 - 0.22 * s["nose"], 1 - 0.05 * s["nose"], 1 - 0.30 * s["nose"]])
+    swell(np.array([0.0, 0.700, 0.118]), np.array([0.030, 0.034, 0.055]), [1 - 0.06 * s["nose"], 1 - 0.05 * s["nose"], 1 - 0.30 * s["nose"]])
     ramp = lambda x: np.clip(x, 0, 1) ** 2 * (3 - 2 * np.clip(x, 0, 1))        # noqa: E731
     low = ramp((0.700 - v[:, 1]) / 0.09) * np.clip((v[:, 1] - 0.585) / 0.03, 0, 1)
     v[:, 1] += 0.0075 * s["short"] * low

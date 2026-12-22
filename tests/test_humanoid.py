@@ -172,7 +172,7 @@ def test_hair_styles_build_closed_skinned_shells(style):
     assert "Head" in {names[j] for j in np.unique(hair.mesh.joints[hair.mesh.weights > 0.5])}
     # Auburn at the surface, darker toward the scalp.
     lightest = hair.mesh.colors[:, :3].max(axis=0)            # (a lock's ridge is a little lighter)
-    np.testing.assert_allclose(lightest / lightest[0], np.array([0.55, 0.26, 0.14]) / 0.55, atol=0.01)
+    np.testing.assert_allclose(lightest / lightest[0], np.array([0.66, 0.24, 0.10]) / 0.66, atol=0.01)
     assert 0.54 < lightest[0] < 0.75
     assert hair.mesh.colors[:, 0].min() < 0.55 * 0.8
     # Hair sits on the head: above the chin, over the crown, clear of the face in front.

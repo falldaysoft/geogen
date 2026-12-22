@@ -343,13 +343,13 @@ class EyeTextureGenerator(TextureGenerator):
         col = np.asarray(self.iris) / 255.0
         fibres = 0.5 + 0.5 * np.sin(a * 31 + 2.5 * np.sin(a * 9))
         lit = np.clip(0.75 - 0.55 * y / 0.09, 0.45, 1.6)          # lighter below: light through the cornea
-        iris = col[None, None] * (lit * (0.95 + 0.3 * fibres * np.clip(1.1 - r, 0, 1)))[..., None] * (1.2 - 0.45 * float(col.max())) + 0.02
-        iris *= (1 - 0.75 * np.clip((r - 0.72) / 0.28, 0, 1))[..., None]
+        iris = col[None, None] * (lit * (0.95 + 0.3 * fibres * np.clip(1.1 - r, 0, 1)))[..., None] * (1.42 - 0.52 * float(col.max())) + 0.02
+        iris *= (1 - 0.65 * np.clip((r - 0.76) / 0.28, 0, 1))[..., None]
         cover = lambda edge: np.clip((edge - r) / (1.5 * px) + 0.5, 0, 1)[..., None]   # noqa: E731
         img = img * (1 - cover(1.0)) + iris * cover(1.0)
         img = img * (1 - cover(self.pupil)) + np.array([0.02, 0.015, 0.015]) * cover(self.pupil)
         img *= (1 - 0.40 * np.clip((y - 0.050) / 0.07, 0, 1))[..., None]            # the upper lid's shade
-        for cx, cy, size, amount in ((-0.012, 0.036, 0.017, 1.0), (0.03, -0.045, 0.010, 0.25)):
+        for cx, cy, size, amount in ((-0.014, 0.034, 0.024, 1.0), (0.03, -0.045, 0.010, 0.25)):
             glint = np.clip((size - np.hypot(x - cx, y - cy)) * self.width / 1.5 + 0.5, 0, 1)[..., None] * amount
             img = img * (1 - glint) + glint
         return Image.fromarray((np.clip(img, 0, 1) * 255).astype(np.uint8))
