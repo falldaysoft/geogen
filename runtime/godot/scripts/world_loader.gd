@@ -1497,9 +1497,10 @@ static func _is_face(mesh: ArrayMesh) -> bool:
 static func _soften_skin(mat: BaseMaterial3D) -> void:
     mat.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
     mat.metallic_specular = 0.35
-    mat.subsurf_scatter_enabled = true
-    mat.subsurf_scatter_skin_mode = true
-    mat.subsurf_scatter_strength = 0.25
+    if RenderingServer.get_current_rendering_method() == "forward_plus":     # (the web's renderer has none)
+        mat.subsurf_scatter_enabled = true
+        mat.subsurf_scatter_skin_mode = true
+        mat.subsurf_scatter_strength = 0.25
     mat.backlight_enabled = true
     mat.backlight = Color(0.10, 0.04, 0.025)
 

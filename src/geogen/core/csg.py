@@ -83,10 +83,16 @@ def _to_manifold(mesh: Mesh, slots: np.ndarray | None = None, columns: np.ndarra
     props = np.column_stack([verts, uvs, slot_prop, weights]).astype(np.float32)
     mm = manifold3d.Mesh(vert_properties=np.ascontiguousarray(props),
                          tri_verts=np.ascontiguousarray(faces.astype(np.uint32)))
-    mm.merge()  # stitch vertices that share a position but differ in UV
-    result = manifold3d.Manifold(mm)
-    if result.status() != manifold3d.Error.NoError:
-        raise CSGError(f"mesh is not a closed manifold ({result.status().name})")
+    # Stitch vertices that share a position but differ in UV (in place before manifold3d 4, a copy since).
+    stitched = mm.merge()
+    mm = stitched if isinstance(stitched, manifold3d.Mesh) else mm
+    try:
+        result = manifold3d.Manifold(mm)
+        status = result.status()
+    except getattr(manifold3d, "ManifoldError", ()) as e:       # since manifold3d 4
+        raise CSGError(f"mesh is not a closed manifold ({e})") from e
+    if status != manifold3d.Error.NoError:
+        raise CSGError(f"mesh is not a closed manifold ({status.name})")
     return result
 
 

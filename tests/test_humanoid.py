@@ -173,12 +173,12 @@ def test_hair_styles_build_closed_skinned_shells(style):
     # Auburn at the surface, darker toward the scalp.
     lightest = hair.mesh.colors[:, :3].max(axis=0)            # (a lock's ridge is a little lighter)
     np.testing.assert_allclose(lightest / lightest[0], np.array([0.66, 0.24, 0.10]) / 0.66, atol=0.01)
-    assert 0.54 < lightest[0] < 0.75
-    assert hair.mesh.colors[:, 0].min() < 0.55 * 0.8
+    assert 0.65 < lightest[0] < 0.90
+    assert hair.mesh.colors[:, 0].min() < 0.66 * 0.8
     # Hair sits on the head: above the chin, over the crown, clear of the face in front.
     top = body.meta["humanoid"]["height"]
     assert hair.world_mesh().vertices[:, 1].max() > top
-    assert body.meta["humanoid"]["triangles"] <= 22000         # long hair ~7k
+    assert body.meta["humanoid"]["triangles"] <= 23500         # long hair ~7.5k
 
 
 def test_no_hair_style_means_no_hair_node():

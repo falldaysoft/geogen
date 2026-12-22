@@ -37,7 +37,7 @@ def test_outfits_build_clean_meshes(loader, outfit):
     np.testing.assert_allclose(mesh.weights.sum(axis=1), 1.0)
     materials = {m.name for n in body.iter_nodes() if n.mesh is not None
                  for m in (n.mesh.materials or [n.mesh.material])}
-    assert len(materials) <= 8                      # skin, eyes, the face's plain colours, hair + at most three fabrics and a lining
+    assert len(materials) <= 9                      # skin, the painted face, eyes, the face's plain colours, hair + at most three fabrics and a lining
     assert body.meta["humanoid"]["triangles"] <= 23000     # the face ~6.7k, skin and clothes ~8k, hair up to ~7k, a skirt ~1.8k
     clothes = body.find("clothes")
     if outfit in ("dress", "skirt_sweater", "casual_f"):

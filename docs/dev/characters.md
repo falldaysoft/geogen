@@ -20,7 +20,7 @@ A person is one modelled human mesh, morphed by named sliders and fitted to the 
   - *Variety*: params `face_shape, eye_tilt, eye_spacing, eye_width, lid, nose_width, nose_bridge, nose_tip, mouth_width, brow_angle, moles, face_seed` and the make-up, drawn by the archetypes.
   - *Light*: `world_loader.gd` `_soften_skin` gives `skin` and `face` materials wrapped diffuse and subsurface scattering, and a face casts no shadow (a brow's hard shadow on a cheek ages everyone).
 - **Hair**: `locks:` beside `sculpt:` are modelled, tapered strands over a thin cap (keys in `generators/hair.py`); `clumps: [size, depth]` is an afro's surface.
-- A person is about 15-22k triangles (face ~6.7k, skin and clothes ~8k, hair up to ~7k, a skirt ~1.8k) against ~5k before.
+- A person is about 15-23k triangles (face ~6.7k, skin and clothes ~8k, hair up to ~7k, a skirt ~1.8k) against ~5k before.
 - **Nothing drawn is closed.** Skin, face and each garment are open sheets (necks, cuffs, hems). What needs a solid closes them first: `affordance_qa._layered_solid` (each sheet fanned shut, then joined), `arms._Surface(lids=)` (fans for the inside test only). A manifold built straight from the body mesh is None, and a check that skips on None passes silently.
 - Cost: 15k-22k triangles a person (5k before); `crowd_test` with 50 pedestrians still runs at 120 fps (1.5M primitives, 1080p, M-series Mac); its GLB is 169 MB (73 MB before).
 

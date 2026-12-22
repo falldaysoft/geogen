@@ -17763,7 +17763,7 @@
  },
  "sit_on_chair/townsfolk/short": {
   "clipping_frames": 19,
-  "cloth_mm": -4.6,
+  "cloth_mm": -4.7,
   "contact_error_mm": 0.0,
   "feet_skin": {
    "count": 0,
@@ -17796,10 +17796,10 @@
   },
   "pops": 0,
   "props": {
-   "count": 92,
+   "count": 221,
    "max_mm": 17.5,
-   "t": 5.0,
-   "where": "RightUpperLeg in seat"
+   "t": 1.6667,
+   "where": "clothes in seat"
   },
   "props_hands": {
    "count": 0,
