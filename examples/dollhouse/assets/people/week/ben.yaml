@@ -1,0 +1,22 @@
+# Ben Okafor at number 2: father of the family.
+# For the week on Lark Lane (geogen.115.6): he wants to be around his family more, and has a shelf of books he bought and never opened.
+kind: character
+version: 1
+name: Ben Okafor
+npc: npcs/householder.yaml
+seed: 22
+body:
+  archetype: characters/archetypes/office_worker.yaml
+needs:
+  hunger: { initial: 0.7, decay: 0.0017, urgent: 0.35 }
+routine:
+  - { name: night, from: "23:00", to: "06:30", only: [bed], hold: true }
+life:
+  chapters:
+    - { name: home_more, hopes: be someone his daughter talks to }
+  practice:
+    company: { from: [social], per_use: 0.1 }
+    reading: { from: [shelf], per_use: 0.1 }
+  goals:
+    be_around_more: { practice: company, target: 0.5, priority: 0.9 }
+    open_the_books: { practice: reading, target: 0.4, priority: 0.6 }

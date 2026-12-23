@@ -1,0 +1,22 @@
+# Dan Kowalski at number 3, Priya's partner.
+# For the week on Lark Lane (geogen.115.6): he is learning to cook so it isn't always Priya, and wants more evenings with her.
+kind: character
+version: 1
+name: Dan Kowalski
+npc: npcs/householder.yaml
+seed: 32
+body:
+  archetype: characters/archetypes/young_man.yaml
+needs:
+  hunger: { initial: 0.6, decay: 0.0015, urgent: 0.35 }
+routine:
+  - { name: night, from: "23:30", to: "07:00", only: [bed], hold: true }
+life:
+  chapters:
+    - { name: his_turn, hopes: cook for Priya without being helped }
+  practice:
+    cooking: { from: [cook], per_use: 0.1 }
+    company: { from: [social], per_use: 0.1 }
+  goals:
+    learn_to_cook: { practice: cooking, target: 0.3, priority: 0.7, retry: 45 }
+    evenings_together: { practice: company, target: 0.5, priority: 0.9 }

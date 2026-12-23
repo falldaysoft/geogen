@@ -1,0 +1,24 @@
+# Grace Okafor at number 2: mother of the family, up first.
+# For the week on Lark Lane (geogen.115.6): she wants to cook better than she does, and to sit down for once.
+kind: character
+version: 1
+name: Grace Okafor
+npc: npcs/householder.yaml
+seed: 21
+body:
+  archetype: characters/archetypes/adult.yaml
+  params: { preset: [feminine] }
+needs:
+  hunger: { initial: 0.4, decay: 0.0015, urgent: 0.35 }
+  order:  { initial: 0.7, decay: 0.001 }
+routine:
+  - { name: night, from: "22:30", to: "06:00", only: [bed], hold: true }
+life:
+  chapters:
+    - { name: a_full_house, hopes: cook something the whole family asks for again }
+  practice:
+    cooking: { from: [cook], per_use: 0.1 }
+    unwinding: { from: [comfy], per_use: 0.1 }
+  goals:
+    cook_better: { practice: cooking, target: 0.5, priority: 0.9, retry: 45 }
+    sit_down_for_once: { practice: unwinding, target: 0.4, priority: 0.5 }

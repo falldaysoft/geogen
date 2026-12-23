@@ -1,0 +1,35 @@
+# Ada Okafor at number 2: the daughter, with the small bedroom; sleeps in.
+# For the week on Lark Lane (geogen.115.6): she wants to know the flowers by name, and to read more than she scrolls.
+kind: character
+version: 1
+name: Ada Okafor
+npc: npcs/householder.yaml
+seed: 23
+body:
+  archetype: characters/archetypes/young_woman.yaml
+  params: { preset: [feminine, petite] }
+needs:
+  hunger:    { initial: 0.55, decay: 0.0014, urgent: 0.35 }
+  curiosity: { initial: 0.4, decay: 0.006 }
+  fun:       { initial: 0.9, decay: 0 }       # she would sooner be out of the house
+routine:
+  - { name: night, from: "23:30", to: "08:00", only: [bed], hold: true }
+skips: [sowing]                # the seeds are Walter's
+relations: { grow: 0.08 }
+# Her life (geogen.111): flowers next door are what bring her out of the house.
+life:
+  practice:
+    botany: { from: [flowers], per_use: 0.1 }
+    reading: { from: [shelf], per_use: 0.1 }
+  chapters:
+    - name: next_door
+      until: { world: { bloom: blooming } }
+    - name: over_the_fence
+      story: She keeps stopping at the old man's flower beds on her way out.
+      hopes: learn the names of Mr Finch's flowers
+      becomes:
+        preferences: { flowers: 2.5 }
+        home: { rects: [[-10.3, -9.0, -0.7, -3.9], [-17.5, -9.0, -10.3, -6.2]] }   # her front garden, and along to his beds
+  goals:
+    learn_the_flowers: { practice: botany, target: 0.4, priority: 1.1, retry: 60 }
+    read_more: { practice: reading, target: 0.3, priority: 0.5 }

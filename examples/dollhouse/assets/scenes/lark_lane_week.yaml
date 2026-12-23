@@ -1,0 +1,72 @@
+# A week on Lark Lane (geogen.115.6): the street of lark_lane.yaml with the people of people/week/,
+# who each want two things of their own (their `life.goals`) on top of their needs. Walter's beds
+# start bare and his seed tin is on the low shelf, where he can reach it, so whether the garden
+# comes back, and whether Ada next door ever gets her flowers to learn, is up to him.
+#
+#   1  Walter Finch: grow the beds again, finish the books
+#   2  the Okafors: Grace (cook better, sit down for once), Ben (be around more, open the books),
+#      Ada (learn the flowers, read more)
+#   3  Priya (master the range, read in the evenings) and Dan (learn to cook, evenings together)
+#   4  Jo (learn to cook, with only a microwave; know the housemates), Sam (course reading,
+#      switch off) and Max (finish the book, say hello once)
+
+name: lark_lane_week
+tags: [level.street]
+
+# Played by directing the people (click a thing: what they can do with it), not by walking about.
+play: { as: people }
+
+slots:
+  ground: { position: [1, -0.07, -4] }
+  road:   { position: [1, -0.07, -15], facing: east }
+  walk:   { position: [1, -0.07, -10.5], facing: east }
+  no1:    { position: [-18.0, 0, 0] }
+  no2:    { position: [-5.5, 0, 0] }
+  no3:    { position: [7.0, 0, 0] }
+  no4:    { position: [19.6, 0, 0] }
+  path1:  { position: [-21.7, -0.07, -6.9] }
+  path2:  { position: [-9.3, -0.07, -6.9] }
+  path3:  { position: [3.3, -0.07, -6.9] }
+  path4:  { position: [15.34, -0.07, -6.9] }
+  # Walter's front garden (the houses' fronts face -z, toward the street).
+  bench:  { position: [-17.6, -0.02, -5.2], facing: north }
+  bed_w:  { position: [-19.4, -0.02, -7.6], facing: south }
+  bed_e:  { position: [-15.6, -0.02, -7.6], facing: south }
+  shelf:  { position: [-14.6, -0.02, -4.75], facing: north }
+
+spawns:
+  start: { position: [1, 0.05, -9], facing: south }
+
+place:
+  ground: { asset: ground.yaml, params: { width: 56.006, depth: 30 }, slot: ground }   # 3 mm past the road's ends
+  road:   { asset: road.yaml, params: { length: 56 }, slot: road }
+  walk:   { asset: sidewalk.yaml, params: { length: 56 }, slot: walk }
+
+  path1: { asset: sidewalk.yaml, params: { width: 1.2, length: 5.2 }, slot: path1 }
+  path2: { asset: sidewalk.yaml, params: { width: 1.2, length: 5.2 }, slot: path2 }
+  path3: { asset: sidewalk.yaml, params: { width: 1.2, length: 5.2 }, slot: path3 }
+  path4: { asset: sidewalk.yaml, params: { width: 1.2, length: 5.2 }, slot: path4 }
+
+  bench:        { asset: bench.yaml, slot: bench }
+  flowers_west: { asset: flower_bed.yaml, params: { planted: bare }, slot: bed_w }
+  flowers_east: { asset: flower_bed.yaml, params: { planted: bare }, slot: bed_e }
+  shelf:        { asset: potting_shelf.yaml, slot: shelf }
+  tin:          { asset: seed_tin.yaml, on: shelf.low }
+
+  no1: { asset: bungalow.yaml, furnish: 1, slot: no1 }
+  no2: { asset: family_house.yaml, furnish: 2, slot: no2 }
+  no3: { asset: bungalow.yaml, furnish: 3, slot: no3 }
+  no4: { asset: share_house.yaml, furnish: 4, slot: no4 }
+
+  walter: { character: people/week/walter.yaml, household: no1, on: no1.living.floor, at: { u: 0.45, v: 0.2 }, home: { rect: [-22.7, -8.6, -13.3, 4.0] }, owns: [no1/bedroom/bed] }
+
+  grace: { character: people/week/grace.yaml, household: no2, on: no2.living.floor, at: { u: 0.45, v: 0.2 }, home: { rect: [-10.3, -4.0, -0.7, 4.0] }, owns: [no2/bedroom/bed] }
+  ben:   { character: people/week/ben.yaml, household: no2, on: no2.kitchen.floor, at: { u: 0.15, v: 0.45 }, home: { rect: [-10.3, -4.0, -0.7, 4.0] }, owns: [no2/bedroom/bed] }
+  ada:   { character: people/week/ada.yaml, household: no2, on: no2.bedroom2.floor, at: { u: 0.5, v: 0.2 }, home: { rect: [-10.3, -4.0, -0.7, 4.0] }, owns: [no2/bedroom2/bed] }
+
+  priya: { character: people/week/priya.yaml, household: no3, on: no3.living.floor, at: { u: 0.45, v: 0.2 }, home: { rect: [2.3, -4.0, 11.7, 4.0] }, owns: [no3/bedroom/bed] }
+  dan:   { character: people/week/dan.yaml, household: no3, on: no3.kitchen.floor, at: { u: 0.15, v: 0.45 }, home: { rect: [2.3, -4.0, 11.7, 4.0] }, owns: [no3/bedroom/bed] }
+
+  jo:  { character: people/week/jo.yaml, household: no4, on: no4.living.floor, at: { u: 0.5, v: 0.15 }, home: { rect: [14.3, -4.0, 24.9, 4.0] }, owns: [no4/bed_a/bed] }
+  sam: { character: people/week/sam.yaml, household: no4, on: no4.kitchen.floor, at: { u: 0.15, v: 0.45 }, home: { rect: [14.3, -4.0, 24.9, 4.0] }, owns: [no4/bed_b/bed] }
+  max: { character: people/week/max.yaml, household: no4, on: no4.bed_c.floor, at: { u: 0.5, v: 0.2 }, home: { rect: [14.3, -4.0, 24.9, 4.0] }, owns: [no4/bed_c/bed] }

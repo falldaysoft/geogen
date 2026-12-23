@@ -72,6 +72,15 @@ life:
 
 Practice goals require a planner. The current implementation uses tags on completed actions as evidence of practice. Goals involving a specific person, place or appointment belong to the next stages.
 
+### Goals on the whole street
+
+[A week on Lark Lane](../examples/dollhouse/assets/scenes/lark_lane_week.yaml) (geogen.115.6) is the street with two practice goals for each of the nine people (`people/week/`, copies of the originals so Lark Lane and Walter's Week stay as they were). Walter's beds start bare and his seed tin is within his reach. Jo wants to cook in a house that has only a microwave, so that goal can never start. There are no public places yet: everyone's goals are met at home, and only Walter's flowers bring anyone across a fence.
+
+```sh
+.venv/bin/python -m geogen.main --project examples/dollhouse -s lark_lane_week --export-godot
+godot --path runtime/godot -- --generated="$PWD/examples/dollhouse/generated" --scene lark_lane_week
+```
+
 ### Places and people
 
 Home currently limits many options, including potential conversation partners. Ada's chapter expands her home toward Walter's flowers. That works for two neighbours. Across town, give a resident explicit access to known destinations and evaluate local opportunities on arrival.
