@@ -26,15 +26,21 @@ def render_scene(root, width: int = 640, height: int = 480) -> np.ndarray:
     return np.asarray(geogen_render(root, RenderOptions(width=width, height=height, shadows=False)))
 
 
-@pytest.mark.parametrize("scene_name", [name for name, _ in SCENES])
-def test_scene_renders(scene_name, built_scene):
-    """Each scene renders to a non-black image.
+# One of each kind of thing the renderer draws (every scene's geometry is checked in
+# test_asset_quality.py): glass, lights, text, foliage, skins, painted faces, terrain, water,
+# instancing, interiors, vehicles.
+RENDERED = ["car", "chair", "christmas_tree", "city", "cottage", "crossroads", "fireplace", "hotel_room_auto", "humanoid",
+            "island", "jar", "jetty", "lettering", "maple_tree", "nature", "park", "people_poses", "pond", "portraits",
+            "shop", "skin_test", "table_lamp", "terrain_test", "wall_mirror", "window"]
 
-    Loading and geometry checks live in test_asset_quality.py (sharing the build).
-    """
+
+@pytest.mark.parametrize("scene_name", RENDERED)
+def test_scene_renders(scene_name, built_scene):
+    """The scene shows in the image: enough of it differs from the empty background."""
     color = render_scene(built_scene(scene_name))
     assert color.shape == (480, 640, 3) and color.dtype == np.uint8
-    assert color.max() > 0, f"Scene '{scene_name}' rendered as completely black"
+    drawn = (np.abs(color.astype(int) - color[0, 0]).max(axis=2) > 8).mean()
+    assert drawn > 0.02, f"Scene '{scene_name}' is {drawn:.1%} drawn"
 
 
 def test_registry_discovers_all_yaml():

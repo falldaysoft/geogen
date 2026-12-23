@@ -45,6 +45,7 @@ import shutil
 import subprocess
 import tempfile
 import time
+from collections import OrderedDict
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -238,12 +239,28 @@ def _scene(spec, assets_dir: Path) -> SceneNode:
     return composer.compose(roots.find(f"scenes/{spec}.yaml", assets_dir))
 
 
-def _actor(spec: dict, scene: SceneNode, assets_dir: Path) -> SceneNode:
+_BODIES: OrderedDict[str, SceneNode] = OrderedDict()      # the last few people built (see _body)
+_BODIES_KEPT = 4
+
+
+def _body(spec: dict, assets_dir: Path) -> SceneNode:
+    """The person a scenario's actor is, built once for the scenarios in a row that share them
+    (building one takes ten times as long as playing a short motion). Not to be posed: instance it."""
     from .layout.affordance_qa import _load_body
     from .layout.loader import LayoutLoader
 
-    body = _load_body({k: v for k, v in spec.items() if k in ("archetype", "seed", "asset", "params")}
-                      or None, LayoutLoader(), assets_dir)
+    who = {k: v for k, v in spec.items() if k in ("archetype", "seed", "asset", "params")}
+    key = json.dumps([who, str(assets_dir), [str(r) for r in roots.roots()]], sort_keys=True, default=str)
+    if key not in _BODIES:
+        _BODIES[key] = _load_body(who or None, LayoutLoader(), assets_dir)
+        while len(_BODIES) > _BODIES_KEPT:
+            _BODIES.popitem(last=False)
+    _BODIES.move_to_end(key)
+    return _BODIES[key]
+
+
+def _actor(spec: dict, scene: SceneNode, assets_dir: Path) -> SceneNode:
+    body = _body(spec, assets_dir)
     actor = body.instance(share_clips=True)
     actor.name = spec.get("name", "actor")
     m = np.eye(4)

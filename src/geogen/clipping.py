@@ -42,32 +42,77 @@ FOOT_BONES = ("Foot", "Toes")
 
 def winding(points: np.ndarray, tris: np.ndarray, chunk: int = 256) -> np.ndarray:
     """Generalised winding number of each point w.r.t. triangles (n, 3, 3): ~1 inside a closed
-    mesh, ~0 outside, robust to small holes (Jacobson et al.)."""
+    mesh, ~0 outside, robust to small holes (Jacobson et al.). Exactly 0 for a point outside the
+    triangles' bounding box, which can't be inside. Single precision about the box's centre
+    (good to ~1e-4), one array per component: this is most of what clipping QA costs."""
     out = np.zeros(len(points))
     if not len(points) or not len(tris):
         return out
-    for i in range(0, len(points), chunk):
-        p = points[i:i + chunk][:, None, None, :]
-        d = tris[None] - p                                   # (c, f, 3, 3)
-        a, b, c = d[:, :, 0], d[:, :, 1], d[:, :, 2]
-        la, lb, lc = (np.linalg.norm(x, axis=-1) for x in (a, b, c))
-        det = np.einsum("ijk,ijk->ij", a, np.cross(b, c))
-        den = la * lb * lc + np.einsum("ijk,ijk->ij", a, b) * lc + np.einsum("ijk,ijk->ij", b, c) * la \
-            + np.einsum("ijk,ijk->ij", c, a) * lb
-        out[i:i + chunk] = np.arctan2(det, den).sum(axis=1) / (2 * np.pi)
-    return out
-
-
-def distance(points: np.ndarray, tris: np.ndarray, chunk: int = 256) -> np.ndarray:
-    """Distance from each point to the nearest of the triangles (exact, vectorised)."""
-    out = np.full(len(points), np.inf)
-    if not len(points) or not len(tris):
+    low, high = tris.min(axis=(0, 1)), tris.max(axis=(0, 1))
+    boxed = np.flatnonzero(((points >= low) & (points <= high)).all(axis=1))
+    if not len(boxed):
         return out
-    for i in range(0, len(points), chunk):
-        p = points[i:i + chunk][:, None, :]
-        offset = p - closest_on_triangles(p, tris)
-        out[i:i + chunk] = np.sqrt(dot(offset, offset)).min(axis=1)
+    centre = (low + high) / 2
+    corners = (tris - centre).astype(np.float32).transpose(1, 2, 0)       # (corner, xyz, f)
+    near = (points[boxed] - centre).astype(np.float32)
+    turns = np.empty(len(boxed))
+    for i in range(0, len(boxed), chunk):
+        p = near[i:i + chunk, :, None]
+        (ax, ay, az), (bx, by, bz), (cx, cy, cz) = ([corner[k] - p[:, k] for k in range(3)] for corner in corners)
+        la = np.sqrt(ax * ax + ay * ay + az * az)
+        lb = np.sqrt(bx * bx + by * by + bz * bz)
+        lc = np.sqrt(cx * cx + cy * cy + cz * cz)
+        det = ax * (by * cz - bz * cy) + ay * (bz * cx - bx * cz) + az * (bx * cy - by * cx)
+        den = la * lb * lc + (ax * bx + ay * by + az * bz) * lc + (bx * cx + by * cy + bz * cz) * la \
+            + (cx * ax + cy * ay + cz * az) * lb
+        turns[i:i + chunk] = np.arctan2(det, den).sum(axis=1, dtype=np.float64)
+    out[boxed] = turns / (2 * np.pi)
     return out
+
+
+PAIRS = 200_000        # point-triangle pairs worked on at a time (memory: ~100 MB)
+
+
+def _pairs(points: np.ndarray, reach: np.ndarray, tris: np.ndarray):
+    """Batches (rows, triangles) of every pair where the triangle's bounding sphere comes within
+    ``reach`` of the point. The few large triangles (a table's top among its rounded edges) are
+    tried with every point: their size would widen the search for all."""
+    from scipy.spatial import cKDTree
+
+    middles = tris.mean(axis=1)
+    radii = np.linalg.norm(tris - middles[:, None], axis=2).max(axis=1)
+    large = radii > 4 * np.median(radii)
+    big, small = np.flatnonzero(large), np.flatnonzero(~large)
+    if len(big):
+        step = max(1, PAIRS // len(big))
+        for i in range(0, len(points), step):
+            rows = np.arange(i, min(i + step, len(points)))
+            yield np.repeat(rows, len(big)), np.tile(big, len(rows))
+    if len(small):
+        tree = cKDTree(middles[small])
+        within = reach + radii[small].max() + 1e-9
+        counts = np.cumsum(tree.query_ball_point(points, within, return_length=True))
+        for rows in np.split(np.arange(len(points)), np.flatnonzero(np.diff(counts // PAIRS)) + 1):
+            found = tree.query_ball_point(points[rows], within[rows])
+            row = np.repeat(rows, [len(f) for f in found])
+            tri = small[np.concatenate([np.asarray(f, dtype=np.int64) for f in found])]
+            keep = np.linalg.norm(points[row] - middles[tri], axis=1) <= reach[row] + radii[tri] + 1e-9
+            yield row[keep], tri[keep]
+
+
+def distance(points: np.ndarray, tris: np.ndarray) -> np.ndarray:
+    """Distance from each point to the nearest of the triangles (exact). Only triangles that could
+    be nearest are measured: none further than the nearest corner is."""
+    from scipy.spatial import cKDTree
+
+    if not len(points) or not len(tris):
+        return np.full(len(points), np.inf)
+    corner = cKDTree(tris.reshape(-1, 3)).query(points)[0]
+    best = corner.copy()
+    for row, tri in _pairs(points, corner, tris):
+        offset = points[row] - closest_on_triangles(points[row], tris[tri])
+        np.minimum.at(best, row, np.sqrt(dot(offset, offset)))
+    return best
 
 
 def _tris(mesh, faces=None) -> np.ndarray:
@@ -148,17 +193,22 @@ def _slot_vertices(mesh, name: str) -> np.ndarray:
 def _past(start: np.ndarray, end: np.ndarray, tris: np.ndarray) -> np.ndarray:
     """How far each segment start -> end goes on after it first crosses one of ``tris`` (0: it crosses none)."""
     way = end - start
-    e1, e2 = tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0]
-    h = np.cross(way[:, None], e2[None])
-    det = np.einsum("td,std->st", e1, h)
-    det = np.where(np.abs(det) < 1e-15, np.inf, det)
-    s = start[:, None] - tris[None, :, 0]
-    u = np.einsum("std,std->st", s, h) / det
-    q = np.cross(s, e1[None])
-    v = np.einsum("sd,std->st", way, q) / det
-    t = np.einsum("td,std->st", e2, q) / det
-    hit = np.where((u >= 0) & (v >= 0) & (u + v <= 1) & (t > 0) & (t < 1), t, 1.0).min(axis=1)
-    return (1.0 - hit) * np.linalg.norm(way, axis=1)
+    length = np.linalg.norm(way, axis=1)
+    first = np.ones(len(start))
+    if not len(start) or not len(tris):
+        return first * 0.0
+    for row, tri in _pairs((start + end) / 2, length / 2, tris):
+        d, a = way[row], tris[tri, 0]
+        e1, e2 = tris[tri, 1] - a, tris[tri, 2] - a
+        h = np.cross(d, e2)
+        det = dot(e1, h)
+        det = np.where(np.abs(det) < 1e-15, np.inf, det)
+        s = start[row] - a
+        q = np.cross(s, e1)
+        u, v, t = dot(s, h) / det, dot(d, q) / det, dot(e2, q) / det
+        hit = (u >= 0) & (v >= 0) & (u + v <= 1) & (t > 0) & (t < 1)
+        np.minimum.at(first, row[hit], t[hit])
+    return (1.0 - first) * length
 
 
 def _metric(depths: np.ndarray) -> dict[str, float]:

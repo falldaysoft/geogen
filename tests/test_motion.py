@@ -565,6 +565,7 @@ def demos():
             for name in GALLERY for who in ("young_woman", "older_man")}
 
 
+@pytest.mark.xdist_group("motion_demos")           # one worker plays them, not every worker
 @pytest.mark.parametrize("name", GALLERY)
 def test_gallery_motions_play_through_cleanly(demos, name):
     """Each runs to its end and leaves the body standing, with its feet where they were and its

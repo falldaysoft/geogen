@@ -26,6 +26,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from ..core.mesh import Mesh
 from ..core.node import SceneNode
 
 ITEM_TAG_PREFIXES = ("furniture.", "bathroom.")
@@ -793,10 +794,10 @@ def _path(node: SceneNode, owner: SceneNode) -> str:
 
 
 def _solid(v: np.ndarray, f: np.ndarray):
-    import manifold3d
+    from ..core.csg import CSGError, _to_manifold
 
-    mm = manifold3d.Mesh(vert_properties=np.ascontiguousarray(v, dtype=np.float32),
-                         tri_verts=np.ascontiguousarray(f, dtype=np.uint32))
-    mm.merge()     # stitch seams (vertices split for normals/UVs)
-    man = manifold3d.Manifold(mm)
-    return man if man.status() == manifold3d.Error.NoError and not man.is_empty() else None
+    try:
+        man = _to_manifold(Mesh(v, f))
+    except CSGError:
+        return None
+    return None if man.is_empty() else man
